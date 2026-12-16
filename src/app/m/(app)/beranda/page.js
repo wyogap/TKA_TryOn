@@ -108,7 +108,7 @@ function AssessmentCta() {
         href="/m/asesmen"
         className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white dark:bg-indigo-500"
       >
-        Mulai Penilaian Awal
+        Mulai Penilaian
       </Link>
     </section>
   );

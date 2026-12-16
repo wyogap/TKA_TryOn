@@ -1181,7 +1181,7 @@ export default function VirtualPetRoom() {
                   />
                   <p className="mt-2 text-[10px] vp-muted">
                     {pet
-                      ? "Mengganti nama atau jenis mempertahankan seluruh progres dan inventory."
+                      ? "Mengganti nama atau jenis tidak mengubah progress dan inventory."
                       : "Satu nama kecil untuk persahabatan yang besar. Maksimal 50 karakter. Inventory awal kosong; kumpulkan melalui kuis."}
                   </p>
                   <button

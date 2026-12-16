@@ -532,7 +532,7 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
               href="/student/assessment"
               className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
             >
-              Mulai Penilaian Awal →
+              Mulai Penilaian →
             </Link>
           </section>
         )}
