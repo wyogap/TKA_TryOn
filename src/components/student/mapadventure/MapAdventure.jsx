@@ -508,8 +508,6 @@ export function Quiz({ session, game }) {
       }
       finishLabel="Selesaikan sesi"
       busy={game.busy || !q}
-      onClose={game.busy || unsaved ? undefined : game.closeQuiz}
-      closeOnBackdrop
       titleId="mapadventure-quiz-title"
     />
   );
