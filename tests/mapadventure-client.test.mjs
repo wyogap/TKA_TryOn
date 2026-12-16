@@ -242,7 +242,7 @@ test('lost answer reconciles persisted feedback without dispatching another answ
 });
 test('shared choices/review, replay controls and explicit feedback transition stay wired',()=>{
   const ui=readFileSync(new URL('../src/components/student/mapadventure/MapAdventure.jsx',import.meta.url),'utf8');
-  assert.match(ui,/<BossFightChoices/); assert.match(ui,/<BossFightReview[\s\S]{0,80}records=\{mapadventureReviewRecords\(result\.review\)\}/);
+  assert.match(ui,/<GamificationQuizModal/); assert.match(ui,/<BossFightReview[\s\S]{0,80}records=\{mapadventureReviewRecords\(result\.review\)\}/);
   assert.match(ui,/navigationId="mapadventure-review-navigation"/); assert.match(ui,/Review jawaban/); assert.match(ui,/result.best_stars/);
   assert.match(ui,/const view = persistence\.session/); assert.match(ui,/navigate\("next", \{\s*attempt_id: view\.attempt_id,\s*question_id: q\.id,?\s*\}\s*\)/);
   assert.match(ui,/disabled=\{game.busy \|\| status === "LOCKED"\}/); assert.doesNotMatch(ui,/status === "COMPLETED" && !/);
@@ -257,7 +257,7 @@ test('UI integration contract: no demo bank/local progression, reading gate, act
   assert.doesNotMatch(map, /Math\.random|localStorage|setProgress|answer_keys/);
   for (const expected of ['state.subjects.map', 'state.wallet.points', 'state.status.stars', 'result.points', 'game.reward.tools', 'useQuizPersistence', 'effects.clue', 'effects.eliminated']) assert.ok(ui.includes(expected), expected);
   assert.doesNotMatch(ui, /secondchance|skipreplace|retried|retryFeedback/);
-  assert.match(ui, /role="timer"/);
+  assert.match(ui, /timed=\{timed\}/);
   assert.match(ui, /useQuizPersistence\(\{[\s\S]{0,200}session,[\s\S]{0,200}run: game\.run,[\s\S]{0,200}busy: game\.busy,[\s\S]{0,200}inventory: game\.rawInventory \?\? game\.state\?\.inventory,[\s\S]{0,200}onToolUse: game\.setLocalTools,\s*\}\)/);
   assert.match(ui, /tool.timedOnly && !timed/);
   assert.match(hook, /timeout: timeoutMapadventure/);

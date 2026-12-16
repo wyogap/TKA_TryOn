@@ -369,9 +369,16 @@ function ExamContent() {
             </span>
           )}
         </div>
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-          <div className="h-full rounded-full bg-indigo-600" style={{ width: `${((summary?.answered ?? 0) / exam.questions.length) * 100}%` }} />
-        </div>
+        {remaining !== null && (
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-indigo-600 transition-[width] duration-300"
+              style={{
+                width: `${Math.max(0, Math.min(100, (remaining / (exam.durationMinutes > 0 ? exam.durationMinutes * 60 : Math.max(remaining, 1))) * 100))}%`,
+              }}
+            />
+          </div>
+        )}
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">

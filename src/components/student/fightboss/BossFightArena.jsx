@@ -17,6 +17,7 @@ import {
   stepBossfightBattle,
 } from "@/lib/student/bossfight-client";
 import { BossFightChoices, BossFightReview } from "./BossFightQuestions";
+import GamificationReviewModal from "@/components/student/gamification-review-modal";
 import LearningMaterial from "@/components/learning-material";
 import DashboardBreadcrumb from "@/components/dashboard-breadcrumb";
 import { useTheme } from "@/components/theme-provider";
@@ -1485,7 +1486,18 @@ export default function BossFightArena() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {serverResult && !resultClosed && gameStatus !== "playing" && (
+          {serverResult && !resultClosed && gameStatus !== "playing" && review && (
+            <GamificationReviewModal
+              ariaLabel="Review Hasil Pertarungan"
+              onBack={() => setReview(false)}
+            >
+              {records.length < answeredCount && (
+                <p>Riwayat parsial: hanya jawaban yang tersimpan di browser ini tersedia setelah memuat ulang.</p>
+              )}
+              <BossFightReview records={records} names={names} pvp={pvp} />
+            </GamificationReviewModal>
+          )}
+          {serverResult && !resultClosed && gameStatus !== "playing" && !review && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -1518,32 +1530,9 @@ export default function BossFightArena() {
                     }
                   }
                 }}
-                className={`w-full overflow-y-auto border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 ${review ? "h-dvh max-w-3xl rounded-none px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl sm:py-8" : "max-h-[90dvh] max-w-lg rounded-3xl p-6 sm:p-8"}`}
+                className="w-full max-h-[90dvh] max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:p-8"
               >
-                {review ? (
-                  <>
-                    <button
-                      autoFocus
-                      type="button"
-                      onClick={() => setReview(false)}
-                      className="mb-5 flex items-center gap-2 text-sm font-bold text-emerald-600"
-                    >
-                      <ArrowLeft size={16} /> Kembali ke hasil
-                    </button>
-                    <div className="space-y-4">
-                      {records.length < answeredCount && <p>Riwayat parsial: hanya jawaban yang tersimpan di browser ini tersedia setelah memuat ulang.</p>}
-                      <BossFightReview records={records} names={names} pvp={pvp} />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setReview(false)}
-                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white"
-                    >
-                      <X size={16} /> Kembali ke Hasil
-                    </button>
-                  </>
-                ) : (
-                  <>
+                <>
                     <div
                       className={`mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-3xl ${gameStatus === "victory" ? "bg-amber-100 text-amber-500 dark:bg-amber-500/10" : "bg-rose-100 text-rose-500 dark:bg-rose-500/10"}`}
                     >
@@ -1632,8 +1621,7 @@ export default function BossFightArena() {
                     >
                       <X size={16} /> Tutup
                     </button>
-                  </>
-                )}
+                </>
               </motion.section>
             </motion.div>
           )}

@@ -68,7 +68,7 @@ test('arena removes mock rewards and only displays finished server results', () 
   assert.match(questions, /RenderAnswer/);
   assert.match(questions, /Review Hasil Pertarungan/);
   assert.match(questions, /Kembali ke navigasi soal/);
-  assert.match(ui, /h-dvh max-w-3xl rounded-none/);
+  assert.match(ui, /GamificationReviewModal/);
   assert.match(ui,/SHOW_TIPS: "0"/);
   assert.match(ui, /setNames\(bossfightDisplayNames\(settings, profileNameRef.current, displayNamesRef.current\)\)/);
   const save = ui.slice(ui.indexOf('async function saveSettings(patch)'), ui.indexOf('const powerButtons'));
@@ -87,7 +87,7 @@ test('arena removes mock rewards and only displays finished server results', () 
   assert.match(ui, /DIFFICULTY: draftDifficulty/);
   assert.equal((ui.match(/onClick=\{resetToReady\}/g) || []).length, 1);
   assert.equal((ui.match(/setResultClosed\(true\)/g) || []).length, 1);
-  assert.equal((ui.match(/onClick=\{\(\) => setReview\(false\)\}/g) || []).length, 2);
+  assert.match(ui, /<GamificationReviewModal[\s\S]*?onBack=\{\(\) => setReview\(false\)\}/);
   assert.match(ui, /serverResult && resultClosed/);
   assert.match(ui, /Siap Bertarung\? GO!/);
   assert.match(ui, /pose=\{playerPose\}/);
@@ -97,7 +97,7 @@ test('arena removes mock rewards and only displays finished server results', () 
   assert.match(ui, /playerPose === "ko" \? \{ rotate: -90/);
   assert.match(ui, /bossPose === "ko" \? \{ rotate: 90/);
   // Review full-screen memakai padding safe-area, bukan py-6 tetap.
-  assert.match(ui, /rounded-none px-4 pt-\[max\(1\.5rem,env\(safe-area-inset-top\)\)\] pb-\[max\(1\.5rem,env\(safe-area-inset-bottom\)\)\]/);
+  assert.match(ui, /GamificationReviewModal/);
   assert.match(ui, /setSelected\(idx\)/);
   assert.match(ui, /answer\(question.type === "PG_TUNGGAL" \? selected/);
   assert.match(ui, />Kirim Jawaban<\/button>/);
