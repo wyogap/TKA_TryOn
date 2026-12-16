@@ -422,7 +422,7 @@ export default function AdminStimuliPage() {
         <table className={tableClass}>
           <thead className={tableHeadClass}>
             <tr>
-              {["#", "Kode Stimulus", "Jenjang & Mapel", "Isi Stimulus", "Status", "Aksi"].map((v) => (
+              {["#", "Kode Stimulus", "Jenjang & Mapel", "Isi Stimulus", "Kode Pertanyaan", "Aksi"].map((v) => (
                 <th scope="col" className="px-4 py-3" key={v}>
                   {v}
                 </th>
@@ -452,10 +452,16 @@ export default function AdminStimuliPage() {
                 <td className="min-w-64 max-w-lg break-words">
                   <LearningMaterial value={item.content_text || ""} />
                 </td>
-                <td>
-                  <span className="inline-flex rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-semibold">
-                    {item.stimulus_status || "DRAFT"}
-                  </span>
+                <td className="whitespace-nowrap font-mono text-xs text-slate-700">
+                  {Array.isArray(item.question_codes) && item.question_codes.length ? (
+                    <div className="space-y-1">
+                      {item.question_codes.map((code) => (
+                        <div key={code}>{code}</div>
+                      ))}
+                    </div>
+                  ) : (
+                    "-"
+                  )}
                 </td>
                 <td className="text-right">
                   <button

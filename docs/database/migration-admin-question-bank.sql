@@ -54,13 +54,16 @@ BEGIN
   WITH candidates AS MATERIALIZED (
    SELECT bank_question.id,bank_question.question_code,bank_version.id version_id
    FROM public.questions bank_question
-   JOIN LATERAL(SELECT bv.id,bv.question_text FROM public.question_versions bv WHERE bv.question_id=bank_question.id ORDER BY bv.version_number DESC LIMIT 1) bank_version ON true
+   JOIN LATERAL(SELECT bv.id,bv.question_text,bv.stimulus_id FROM public.question_versions bv WHERE bv.question_id=bank_question.id ORDER BY bv.version_number DESC LIMIT 1) bank_version ON true
    LEFT JOIN public.question_import_batches import_batch ON bank_question.import_batch_id IS NOT NULL AND import_batch.id=bank_question.import_batch_id
    WHERE bank_question.question_status<>'ARCHIVED'
    AND (typ IS NULL OR CASE WHEN bank_question.question_type='PG_KOMPLEKS' THEN 'PGK_MA' ELSE bank_question.question_type END=typ)
    AND (target IS NULL OR bank_question.question_status=target)
    AND NOT EXISTS(SELECT 1 FROM jsonb_each_text(coalesce(p_payload->'filters','{}')) f WHERE f.key IN('education_level_id','grade','subject_code','theme','topic','difficulty') AND f.value<>'' AND CASE WHEN f.key='difficulty' THEN replace(to_jsonb(bank_question)->>f.key,'SUSAH','SULIT') ELSE to_jsonb(bank_question)->>f.key END IS DISTINCT FROM CASE WHEN f.key='difficulty' THEN replace(f.value,'SUSAH','SULIT') ELSE f.value END)
-   AND (coalesce(p_payload->>'search','')='' OR strpos(lower(concat_ws(' ',bank_question.question_code,import_batch.batch_code,bank_question.subject_code,bank_question.subject_name,bank_question.theme,bank_question.topic,bank_version.question_text)),lower(p_payload->>'search'))>0)
+   AND (coalesce(p_payload->>'search','')='' OR strpos(lower(concat_ws(' ',bank_question.question_code,import_batch.batch_code,bank_question.subject_code,bank_question.subject_name,bank_question.theme,bank_question.topic,bank_version.question_text)),lower(p_payload->>'search'))>0
+    OR EXISTS(SELECT 1 FROM public.question_stimuli qs WHERE qs.id=bank_version.stimulus_id AND strpos(lower(coalesce(qs.content_text,'')),lower(p_payload->>'search'))>0)
+    OR EXISTS(SELECT 1 FROM public.question_options qo WHERE qo.question_version_id=bank_version.id AND strpos(lower(coalesce(qo.option_text,'')),lower(p_payload->>'search'))>0)
+    OR EXISTS(SELECT 1 FROM public.question_category_items qci WHERE qci.question_version_id=bank_version.id AND strpos(lower(coalesce(qci.item_text,'')),lower(p_payload->>'search'))>0))
    ORDER BY bank_question.question_code,bank_question.id LIMIT 501
   ), capped AS MATERIALIZED (SELECT * FROM candidates ORDER BY question_code,id LIMIT 500), page AS (
    SELECT * FROM capped ORDER BY question_code,id LIMIT 25 OFFSET offst
@@ -128,7 +131,7 @@ BEGIN
  ) THEN RAISE EXCEPTION 'Jenis soal historis/terbit tidak dapat diganti; buat soal baru untuk jenis berbeda.'; END IF;
  -- Keep original metadata in an append-only owner-controlled audit; never rewrite old versions.
  UPDATE public.questions SET question_type=typ WHERE id=locked_question.id;
- create_new_version:=(current_version_status='PUBLISHED') OR (target IS DISTINCT FROM current_version_status);
+ create_new_version:=(current_version_status='PUBLISHED') AND (target IN('DRAFT','PENDING_REVIEW','REVISION_NEEDED','APPROVED'));
  IF create_new_version THEN
   -- Legacy save_question_revision only accepts BENAR/SALAH for PGK_KATEGORI; pass placeholder then store validated custom categories.
   rev_payload:=CASE WHEN typ='PGK_KATEGORI' THEN jsonb_set(p,'{category_items}',coalesce((
@@ -157,9 +160,17 @@ BEGIN
  ELSE
   saved_version_id:=latest;
   IF jsonb_typeof(p->'stimulus')='object' THEN
-   INSERT INTO public.question_stimuli(stimulus_code,stimulus_type,title,content_text,file_url,media_description,source_reference,usage_rights)
-   VALUES('STIM-'||gen_random_uuid()::text,coalesce(nullif(p->'stimulus'->>'stimulus_type',''),'TEKS'),p->'stimulus'->>'title',p->'stimulus'->>'content_text',p->'stimulus'->>'file_url',p->'stimulus'->>'media_description',coalesce(p->'stimulus'->>'source_reference',''),coalesce(nullif(p->'stimulus'->>'usage_rights',''),'ORISINAL'))
-   RETURNING id INTO next_stimulus_id;
+   SELECT qv.stimulus_id INTO next_stimulus_id
+   FROM public.question_versions qv
+   JOIN public.question_stimuli qs ON qs.id=qv.stimulus_id
+   WHERE qv.id=saved_version_id
+     AND qs.title IS NOT DISTINCT FROM (p->'stimulus'->>'title')
+     AND qs.content_text IS NOT DISTINCT FROM (p->'stimulus'->>'content_text');
+   IF next_stimulus_id IS NULL THEN
+    INSERT INTO public.question_stimuli(stimulus_code,stimulus_type,title,content_text,file_url,media_description,source_reference,usage_rights)
+    VALUES('STIM-'||gen_random_uuid()::text,coalesce(nullif(p->'stimulus'->>'stimulus_type',''),'TEKS'),p->'stimulus'->>'title',p->'stimulus'->>'content_text',p->'stimulus'->>'file_url',p->'stimulus'->>'media_description',coalesce(p->'stimulus'->>'source_reference',''),coalesce(nullif(p->'stimulus'->>'usage_rights',''),'ORISINAL'))
+    RETURNING id INTO next_stimulus_id;
+   END IF;
   ELSE
    next_stimulus_id:=NULL;
   END IF;
