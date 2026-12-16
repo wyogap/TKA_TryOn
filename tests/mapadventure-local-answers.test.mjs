@@ -276,6 +276,9 @@ function load(path) {
     if (name === '@/lib/student/mapadventure-client') return client;
     if (name.includes('useQuiz')) return load('src/components/student/mapadventure/' + name.slice(2) + '.js');
     if (name.includes('BossFightQuestions')) return load('src/components/student/fightboss/BossFightQuestions.jsx');
+    if (name === '@/components/student/gamification-quiz-modal') return load('src/components/student/gamification-quiz-modal.jsx');
+    if (name === '@/components/student/gamification-review-modal') return load('src/components/student/gamification-review-modal.jsx');
+    if (name === '@/lib/use-back-navigation-lock') return { useBackNavigationLock: () => {} };
     if (name === '@/lib/student/bossfight-client') return { categoryOptions: items => items[0].category_label.split('/').map(s => s.trim()) };
     if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_target, key) => key }) };
     if (name === '@/components/learning-material') return { __esModule: true, default: ({ value }) => h('div', { className: 'material-content' }, value) };
@@ -311,12 +314,12 @@ for (const type of ['PG_TUNGGAL', 'PGK_MA', 'PGK_KATEGORI']) test(`sidequest/${t
   try {
     await render();
     await act(async () => { await pause(350); });
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     const spent = stored().elapsed.q1;
     assert.ok(spent >= 300 && spent < 1000);
     assert.equal(stored().elapsed.q3, undefined, 'unseen slot has no clock');
     await act(async () => { await pause(350); });
-    await click(document.querySelector('[aria-label="Sebelumnya"]'));
+    await click(document.querySelector('[aria-label="Sebelum"]'));
     assert.equal(stored().elapsed.q1, spent, 'inactive slot spends no time');
     await act(async () => root.unmount());
     const paused = stored().elapsed.q1;
@@ -329,10 +332,10 @@ for (const type of ['PG_TUNGGAL', 'PGK_MA', 'PGK_KATEGORI']) test(`sidequest/${t
     assert.ok(stored().timeouts.includes('q1'));
     assert.deepEqual(calls, [], 'navigation, pause and timeout never send runtime state');
     assert.equal(stored().elapsed.q3, undefined);
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.equal(document.querySelector('fieldset').disabled, false, 'previous zero cannot expire the newly shown question');
     await click(document.querySelector('[aria-pressed]'));
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(document.querySelector('[aria-pressed]'));
     await click(document.querySelector('[aria-label="Selesaikan sesi"]'));
     assert.equal(calls.length, 1);
@@ -357,7 +360,7 @@ test('mounted local mode: answers and navigation never hit the network; finish s
     await act(async () => { root.render(h(Quiz, { session: localSession(), game })); await pause(5); });
     await click(document.querySelector('[aria-pressed]'));
     assert.deepEqual(calls, [], 'answering must not dispatch any server action');
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.deepEqual(calls, [], 'navigation must stay client-side');
     assert.match(document.body.textContent, /Soal 2\/3/);
     assert.match(document.body.textContent, /Soal q2/);
@@ -365,13 +368,13 @@ test('mounted local mode: answers and navigation never hit the network; finish s
     assert.deepEqual(stored.answers.q1, { option_codes: ['A'] });
     assert.equal(stored.cursor, 1);
     // Belum lengkap: submit ditahan lokal dengan pesan status, tanpa request.
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(document.querySelector('[aria-label="Selesaikan sesi"]'));
     assert.deepEqual(calls, []);
     assert.match(document.body.textContent, /Lengkapi jawaban soal 2/);
     // Kursor dipindah ke soal 2: isi jawaban, lanjut ke soal 3, lengkapi, baru submit.
     await click(document.querySelectorAll('[aria-pressed]')[1]);
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(document.querySelector('[aria-label="Selesaikan sesi"]'));
     assert.deepEqual(calls, []);
     assert.match(document.body.textContent, /Lengkapi jawaban soal 3/);
@@ -411,9 +414,9 @@ test('mounted sidequest resumes server-locked slots and ignores stale server dra
     dom.window.sessionStorage.setItem('mapadventure-drafts:attempt-local', JSON.stringify({ answers: { q2: { option_codes: ['B'] } }, timeouts: [], started: {}, cursor: 0 }));
     await act(async () => { root.render(h(Quiz, { session: localSession({ stage: 'sidequest', questions }), game })); await pause(5); });
     assert.match(document.body.textContent, /dikunci|Waktu habis/);
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.equal(document.querySelectorAll('[aria-pressed]')[1].getAttribute('aria-pressed'), 'true', 'local draft wins over stale server answer');
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(document.querySelectorAll('[aria-pressed]')[0]);
     await click(document.querySelector('[aria-label="Selesaikan sesi"]'));
     assert.equal(calls.length, 1);
@@ -454,12 +457,12 @@ for (const stage of ['practice', 'gatekeeper']) test(`${stage}: mounted untimed 
     const stored = JSON.parse(dom.window.sessionStorage.getItem('mapadventure-drafts:attempt-local'));
     assert.deepEqual(stored.timeouts, [], 'stale fake timeout draft is purged for untimed nodes');
     // Maju ke slot "ber-deadline" lalu kembali: tetap tidak pernah timeout/lock.
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await act(async () => { await pause(320); });
     assert.deepEqual(calls, [], 'no timeout dispatch even after a fake deadline elapses');
     assert.doesNotMatch(document.body.textContent, /time out|Waktu habis|dikunci/i);
     assert.equal(document.querySelector('fieldset').disabled, false);
-    await click(document.querySelector('[aria-label="Sebelumnya"]'));
+    await click(document.querySelector('[aria-label="Sebelum"]'));
     assert.doesNotMatch(document.body.textContent, /time out|Waktu habis|dikunci/i);
   } finally { await act(async () => root.unmount()); dom.window.close(); }
 });
@@ -482,8 +485,8 @@ test('mounted local tools: fiftyfifty/clue stay client-side until batch submit; 
     await click(document.querySelectorAll('input[type="radio"]')[0]);
     await click(document.querySelectorAll('input[type="radio"]')[2]);
     // Pakai 50:50 di soal 2 (PG_TUNGGAL): efek + pemakaian hanya lokal, stok tas berkurang.
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(document.querySelector('[aria-label="Selesaikan sesi"]'));
     assert.match(document.body.textContent, /Lengkapi jawaban soal 2/);
     const fiftyButton = [...document.querySelectorAll('button')].find(el => el.getAttribute('aria-label')?.startsWith('50 : 50'));
@@ -499,7 +502,7 @@ test('mounted local tools: fiftyfifty/clue stay client-side until batch submit; 
     assert.equal(document.querySelectorAll('[aria-pressed]').length, 1);
     // Lengkapi q2 lalu maju ke q3, lengkapi, submit: satu request memuat jawaban + tool.
     await click(document.querySelector('[aria-pressed]'));
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(document.querySelectorAll('[aria-pressed]')[0]);
     await click(document.querySelector('[aria-label="Selesaikan sesi"]'));
     assert.equal(calls.length, 2);

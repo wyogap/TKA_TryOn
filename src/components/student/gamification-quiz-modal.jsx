@@ -100,7 +100,15 @@ export default function GamificationQuizModal({
           </div>
 
           {timed && (
-            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div
+              role="progressbar"
+              aria-label="Sisa waktu soal"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={clampedPercent}
+              aria-valuetext={`${seconds} detik tersisa`}
+              className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
+            >
               <div
                 className={`h-full rounded-full transition-[width] duration-300 ${
                   seconds <= 10 ? "bg-rose-500" : "bg-indigo-600"
@@ -269,6 +277,7 @@ export default function GamificationQuizModal({
             ) : (
               <button
                 type="button"
+                aria-label={finishLabel}
                 disabled={busy}
                 onClick={() => {
                   setDismissedToast("");

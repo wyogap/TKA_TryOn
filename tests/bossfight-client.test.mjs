@@ -60,7 +60,8 @@ test('arena removes mock rewards and only displays finished server results', () 
   const questions = readFileSync(new URL('../src/components/student/fightboss/BossFightQuestions.jsx', import.meta.url), 'utf8');
   assert.match(questions, /QuestionReviewList/);
   assert.match(questions, /border-blue-600 bg-blue-50/);
-  assert.match(questions, /rounded-full text-sm font-bold/);
+  // Badge opsi: bulat (tunggal) atau kotak (majemuk) + text-sm font-bold.
+  assert.match(questions, /"rounded-full"\} text-sm font-bold/);
   assert.match(questions, /type="radio"/);
   assert.match(questions, /categoryOptions\(\[item\]\)/);
   assert.doesNotMatch(questions, /<select|is_correct: chosen/);

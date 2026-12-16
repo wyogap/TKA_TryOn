@@ -74,7 +74,8 @@ test("notifications outside quiz use a dismissible popup while quiz validation s
   assert.match(page, /element.showModal\(\)/);
   assert.match(page, /data-map-notification[\s\S]{0,60}aria-labelledby/);
   assert.match(page, /onCancel=\{\(event\) => \{\s*event\.preventDefault\(\);\s*game\.closeFeedback\(\);\s*\}\}/);
-  assert.match(page, /saveStatus && <p role="status"/);
+  // Status simpan diteruskan ke toast modal bersama, bukan <p> inline lama.
+  assert.match(page, /toastMessage=\{game\.error \|\| game\.notice \|\| saveStatus \|\| ""\}/);
   assert.match(hook, /const closeFeedback = useCallback/);
   assert.match(hook, /const reportError = useCallback/);
 });
@@ -83,19 +84,20 @@ test("quiz navigates bounded cursor independently of answered count with immutab
   const page = read("src/components/student/mapadventure/MapAdventure.jsx");
   const quiz = page.slice(page.indexOf('function Quiz('), page.indexOf('function AdventureResult('));
   assert.match(quiz, /const hasNext = view.index < view.total - 1/);
-  assert.match(quiz, /view.index <= 0/);
+  assert.match(quiz, /canPrev=\{!game\.busy && !!q && view\.index > 0\}/);
   for (const action of ['previous', 'next']) assert.match(quiz, new RegExp(`navigate\\("${action}", \\{\\s*attempt_id: view\\.attempt_id,\\s*question_id: q\\.id,\\s*\\}\\s*\\)`));
   assert.doesNotMatch(quiz, /hasNext = session.answered|!feedback.*game.run\("next"/);
   assert.match(quiz, /const answerDraft = readOnly \? view.answer_payload \|\| \{\} : draft/);
   assert.match(quiz, /categories=\{answerDraft.category_answers \|\| \{\}\}/);
-  assert.match(quiz, /disabled=\{readOnly \|\| navigating \|\| persistence\.toolPending\}/);
+  assert.match(quiz, /disabled=\{game\.busy \|\| navigating \|\| readOnly\}/);
   assert.match(quiz, /useQuizPersistence\(\{[\s\S]{0,240}run: game\.run,[\s\S]{0,240}onToolUse: game\.setLocalTools,\s*\}\)/);
   assert.doesNotMatch(quiz, /useQuizClock/);
   assert.doesNotMatch(quiz, /allHandled/);
-  assert.match(quiz, /\{hasNext \? \([\s\S]*?\)\s*:\s*\([\s\S]*?navigate\("complete_node"/);
+  // Konf finish/next kini ditangani modal bersama; Quiz hanya mengirim props.
+  assert.match(quiz, /hasNext=\{hasNext\}[\s\S]*?onFinish=\{\(\) =>\s*navigate\("complete_node"/);
   assert.equal((quiz.match(/navigate\("complete_node"/g) || []).length, 1);
-  assert.match(quiz, /game.busy \|\| unsaved/);
-  assert.ok(quiz.indexOf('{!readOnly && (') < quiz.indexOf('{visibleTools.length > 0'));
+  assert.match(quiz, /game\.busy \|\|\s*unsaved \|\|/);
+  assert.ok(quiz.indexOf('const mappedTools = visibleTools.map') < quiz.indexOf('tools={mappedTools}'));
   assert.doesNotMatch(quiz, /Kirim Jawaban|onClick=\{answer\}/);
   // Kontrak jawaban lokal: clock dan submit ditangani persistence hook; legacy per-jawaban
   // hanya dipakai sebagai fallback tanpa proyeksi questions.
@@ -131,10 +133,14 @@ test("review kembali ke hasil di atas, Kemah Ilmu tanpa gate buka sumber, loader
   const page = read("src/components/student/mapadventure/MapAdventure.jsx");
   const persistence = read("src/components/student/mapadventure/useQuizPersistence.js");
 
-  const reviewStart = page.indexOf("{reviewing ? (");
+  const reviewModal = read("src/components/student/gamification-review-modal.jsx");
+  const reviewStart = page.indexOf("if (reviewing) {");
+  const modalAt = page.indexOf("<GamificationReviewModal", reviewStart);
   const bossReviewAt = page.indexOf("<BossFightReview", reviewStart);
-  const backLinkAt = page.indexOf("Kembali ke hasil", reviewStart);
-  assert.ok(reviewStart > -1 && backLinkAt > reviewStart && backLinkAt < bossReviewAt);
+  assert.ok(reviewStart > -1 && modalAt > reviewStart && modalAt < bossReviewAt);
+  // Tombol "Kembali ke hasil" auto-focus di atas konten review (modal review bersama).
+  assert.match(reviewModal, /backLabel = "Kembali ke hasil"/);
+  assert.match(reviewModal, /autoFocus[\s\S]{0,320}\{backLabel\}[\s\S]*?\{children\}/);
 
   assert.doesNotMatch(page, /Buka sumber materi untuk melanjutkan/);
   assert.match(page, /\{hasText \? \(\s*<LearningMaterial/);

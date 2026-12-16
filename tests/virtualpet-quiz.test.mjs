@@ -39,7 +39,7 @@ function harness(onFinish = async () => ({})) {
   const useRef = initial => { const i = refCursor++; return refs[i] ||= { current: initial }; };
   const useMemo = factory => factory();
   const media = source.slice(source.indexOf('function mediaUrl'), source.indexOf('export function VirtualpetAnswerReview'));
-  const body = media + source.slice(source.indexOf('  const local = '), source.indexOf('  return <div className="fixed'));
+  const body = media + source.slice(source.indexOf('  const local = '), source.indexOf('  return ('));
   const renderHandlers = new Function('useState', 'useRef', 'useMemo', 'buildAnswers', 'missingVirtualpetAnswers', 'loadDrafts', 'mergeAnswers', 'saveDrafts', 'clearDrafts', 'session', 'busy', 'onFinish', 'onNotify',
     `${body}\nreturn { selectOption, navigate, finish, drafts, index, frozen, last, submitted };`);
   const client = () => import('../src/lib/student/virtualpet-client.js');
@@ -70,9 +70,11 @@ test('unanswered next/previous allowed; selection remains editable after navigat
 test('finish only on last; multiple missing notify and return to first missing without API or freeze', async () => {
   store.clear();
   let calls = 0; const h = harness(async () => { calls++; });
-  await (await h.render()).finish(); assert.equal(h.notices.length, 0);
+  await (await h.render()).finish(); assert.equal(h.states[3], '');
   (await h.render()).navigate(2); await (await h.render()).finish();
-  assert.equal(calls, 0); assert.match(h.notices[0], /soal 1, 2, 3/);
+  assert.equal(calls, 0);
+  // Validasi kini lewat toast internal (states[3]=toast), ditampilkan modal sebagai role="status".
+  assert.match(h.states[3], /soal 1, 2, 3/);
   assert.equal((await h.render()).index, 0); assert.equal((await h.render()).frozen, false);
 });
 
@@ -120,11 +122,17 @@ test('remount resumes cursor and drafts from sessionStorage; confirmed finish cl
   assert.equal(store.has('virtualpet-drafts:attempt'), false, 'confirmed finish clears local drafts');
 });
 
-test('active quiz has no per-question grading/confirmation and finish is not disabled for missing answers', async () => {
+test('active quiz has no per-question grading/confirmation and finish is not disabled for missing answers', () => {
+  const modal = readFileSync(new URL('../src/components/student/gamification-quiz-modal.jsx', import.meta.url), 'utf8');
   const active = source.slice(source.indexOf('export default function'));
-  assert.doesNotMatch(active, /gradeVirtualpetAnswer|confirmed|allConfirmed|Kirim Jawaban|Jawaban benar|Jawaban salah|function confirm/);
-  assert.match(active, /last \? <button[^>]*disabled=\{busy\}/);
-  assert.match(active, /onNotify\(/);
+  assert.doesNotMatch(active + modal, /gradeVirtualpetAnswer|allConfirmed|Kirim Jawaban|Jawaban benar|Jawaban salah|function confirm/);
+  // Kuis VirtualPet tidak bertimer; tombol finish hanya diblokir saat busy, bukan saat jawaban kurang.
+  assert.match(active, /timed=\{false\}/);
+  assert.match(active, /hasNext=\{!last\}/);
+  assert.match(modal, /\{hasNext \? \([\s\S]*?<button[\s\S]*?disabled=\{busy\}/);
+  // Notifikasi validasi ditangani toast internal modal (auto-dismiss), bukan callback terpisah.
+  assert.match(active, /toastMessage=\{toast\}/);
+  assert.match(modal, /role="status"[\s\S]*?\{visibleToast\}/);
   // Jawaban tidak pernah dikirim per-aksi: satu-satunya dispatch adalah onFinish (batch akhir).
   assert.doesNotMatch(active, /onFinish\((?!payload)/);
   assert.match(active, /saveDrafts\(session\.attempt_id/);

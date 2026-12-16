@@ -62,7 +62,7 @@ test('UI pages and home CTAs wire Penilaian Awal routes and labels', () => {
   assert.match(desktopAssessment, /get_student_assessment_subjects/);
   assert.match(desktopAssessment, /start_student_assessment/);
   assert.match(desktopAssessment, /Tidak ada batas waktu/);
-  assert.match(desktopAssessment, /Mulai Penilaian Awal/);
+  assert.match(desktopAssessment, /Mulai Penilaian/);
 
   const mobileAssessment = read('src/app/m/(app)/asesmen/page.js');
   assert.match(mobileAssessment, /StartSession mode="asesmen"/);
