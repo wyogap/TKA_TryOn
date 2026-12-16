@@ -52,12 +52,12 @@ export default function GamificationReviewModal({
     lockKey: "gamification-review-modal",
   });
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/75 p-0 backdrop-blur-sm sm:p-4">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/75 p-0 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1rem))] backdrop-blur-sm sm:items-center sm:p-5">
       <section
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
-        className="h-dvh max-h-dvh w-full max-w-3xl overflow-y-auto overscroll-contain rounded-none border border-slate-200 bg-white px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl sm:p-8"
+        className="m-0 max-h-full w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-3xl rounded-b-none border border-slate-200 bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:max-h-[90dvh] sm:rounded-3xl sm:p-8"
       >
         <GamificationReviewBody onBack={onBack} backLabel={backLabel}>
           {children}
