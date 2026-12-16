@@ -96,7 +96,8 @@ test('arena removes mock rewards and only displays finished server results', () 
   assert.match(ui, /winner === 2 \? "winner"/);
   assert.match(ui, /playerPose === "ko" \? \{ rotate: -90/);
   assert.match(ui, /bossPose === "ko" \? \{ rotate: 90/);
-  assert.match(ui, /rounded-none px-4 py-6/);
+  // Review full-screen memakai padding safe-area, bukan py-6 tetap.
+  assert.match(ui, /rounded-none px-4 pt-\[max\(1\.5rem,env\(safe-area-inset-top\)\)\] pb-\[max\(1\.5rem,env\(safe-area-inset-bottom\)\)\]/);
   assert.match(ui, /setSelected\(idx\)/);
   assert.match(ui, /answer\(question.type === "PG_TUNGGAL" \? selected/);
   assert.match(ui, />Kirim Jawaban<\/button>/);
