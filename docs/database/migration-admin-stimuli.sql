@@ -161,7 +161,15 @@ BEGIN
             JOIN public.questions q ON q.id = qv.question_id
             WHERE qv.stimulus_id = s.id
               AND q.question_status <> 'ARCHIVED'
-          )
+          ),
+          'question_codes', COALESCE((
+            SELECT jsonb_agg(DISTINCT q.question_code ORDER BY q.question_code)
+            FROM public.question_versions qv
+            JOIN public.questions q ON q.id = qv.question_id
+            WHERE qv.stimulus_id = s.id
+              AND q.question_status <> 'ARCHIVED'
+              AND q.question_code IS NOT NULL
+          ), '[]'::jsonb)
         ) AS data,
         p.created_at,
         p.stimulus_code,

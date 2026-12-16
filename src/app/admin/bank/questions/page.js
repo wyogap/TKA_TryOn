@@ -148,15 +148,9 @@ export default function QuestionBankPage() {
   }
   async function save() {
     setSaveToast(null);
-    if (form.version_status === 'PUBLISHED' && form.question_status === 'PUBLISHED') {
-      const confirmed = window.confirm(
-        'Karena status adalah PUBLISHED, setiap perubahan akan disimpan sebagai versi baru.\n\n' +
-        'Apabila akan melakukan banyak perubahan data, lakukan langkah berikut:\n' +
-        '1. Ubah status menjadi DRAFT atau NEED_REVISION.\n' +
-        '2. Lakukan perubahan. Perubahan tidak disimpan sebagai version baru.\n' +
-        '3. Setelah perubahan divalidasi, ubah status menjadi PUBLISHED lagi.\n\n' +
-        'Konfirmasi akan menyimpan data sebagai versi baru?'
-      );
+    const createsNewVersion = form.version_status === 'PUBLISHED' && ['DRAFT', 'PENDING_REVIEW', 'REVISION_NEEDED', 'APPROVED'].includes(form.question_status);
+    if (!createsNewVersion) {
+      const confirmed = window.confirm('Perubahan akan disimpan menimpa data lama. Lanjut?');
       if (!confirmed) return;
     }
     try {
