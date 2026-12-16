@@ -1,21 +1,10 @@
-.m-pet-room {
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
 .m-pet-room .vp-app {
-  flex: 1 1 0%;
   min-height: 0;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .m-pet-room main {
   padding-top: 8px;
-  padding-bottom: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
 .m-pet-room > header {
