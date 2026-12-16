@@ -263,6 +263,7 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
   );
   const [profile, setProfile] = useState(null);
   const [activeAttempts, setActiveAttempts] = useState([]);
+  const [assessmentSubjects, setAssessmentSubjects] = useState([]);
   const [history, setHistory] = useState([]);
   const [activityAttempts, setActivityAttempts] = useState([]);
   const [showAllHistory, setShowAllHistory] = useState(false);
@@ -322,10 +323,15 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
           { data: attemptsData, error: attemptsError },
           { data: historyData, error: historyError },
           { data: activityData, error: activityError },
+          assessmentResult,
         ] = await Promise.all([
           supabase.rpc("get_student_active_attempts"),
           supabase.rpc("get_student_history", { p_limit: 5 }),
           supabase.rpc("get_student_history", { p_limit: 0 }),
+          supabase.rpc("get_student_assessment_subjects").then(
+            (res) => res,
+            () => ({ data: [], error: null }),
+          ),
         ]);
         if (attemptsError) throw attemptsError;
         if (historyError) throw historyError;
@@ -347,6 +353,11 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
             : [],
         );
         setActivityAttempts(Array.isArray(activityData) ? activityData : []);
+        setAssessmentSubjects(
+          !assessmentResult?.error && Array.isArray(assessmentResult?.data)
+            ? assessmentResult.data
+            : [],
+        );
       } catch (err) {
         if (mounted)
           setError(err.message || "Dashboard belum berhasil dimuat.");
@@ -504,6 +515,25 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
               </Link>
             </div>
             )}
+          </section>
+        )}
+
+        {assessmentSubjects.length > 0 && (
+          <section
+            aria-label="Penilaian Awal"
+            className="mb-8 flex flex-col gap-4 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-sky-50 p-6 shadow-sm dark:border-indigo-800 dark:from-indigo-950 dark:via-slate-900 dark:to-sky-950 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div>
+              <h2 className="text-base font-normal text-slate-950 dark:text-slate-100">
+                Ukur kemampuanmu saat ini agar proses belajar kamu jadi lebih efektif.
+              </h2>
+            </div>
+            <Link
+              href="/student/assessment"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            >
+              Mulai Penilaian Awal →
+            </Link>
           </section>
         )}
 

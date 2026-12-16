@@ -9,6 +9,7 @@ const RPC = {
   TRYOUT: { save: "save_tka_answer", submit: "submit_tka_attempt" },
   EXERCISE: { save: "save_exercise_answer", submit: "submit_exercise_attempt" },
   ASSIGNMENT: { save: "save_exercise_answer", submit: "submit_exercise_attempt" },
+  ASSESSMENT: { save: "save_exercise_answer", submit: "submit_exercise_attempt" },
 };
 
 /** Ubah tautan sesi web (/student/challenge?...) menjadi layar ujian mobile (/m/ujian?...). */
@@ -48,7 +49,7 @@ export function normalizeAttempt(data) {
     throw new Error("Sesi ujian tidak tersedia.");
   }
   const attemptType = String(data.attempt_type || "").toUpperCase();
-  if (!["TRYOUT", "EXERCISE", "ASSIGNMENT"].includes(attemptType)) {
+  if (!["TRYOUT", "EXERCISE", "ASSIGNMENT", "ASSESSMENT"].includes(attemptType)) {
     throw new Error("Jenis sesi tidak didukung di aplikasi.");
   }
   const questions = data.questions

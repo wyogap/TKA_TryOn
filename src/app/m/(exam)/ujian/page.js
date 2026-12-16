@@ -27,7 +27,7 @@ import ExamQuestion from "@/components/m/exam-question";
 import useExamGuard from "@/components/m/use-exam-guard";
 import { Notice } from "@/components/m/ui";
 
-const TYPE_LABEL = { TRYOUT: "Simulasi TKA", EXERCISE: "Latihan Soal", ASSIGNMENT: "Tugas Sekolah" };
+const TYPE_LABEL = { TRYOUT: "Simulasi TKA", EXERCISE: "Latihan Soal", ASSIGNMENT: "Tugas Sekolah", ASSESSMENT: "Penilaian Awal" };
 const TONE = { normal: "bg-amber-100 text-amber-800", warn: "bg-orange-200 text-orange-900", critical: "bg-rose-200 text-rose-800" };
 const CELL = {
   current: "border-indigo-600 text-indigo-700 font-extrabold bg-white",

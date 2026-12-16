@@ -17,7 +17,13 @@ export function getHistoryTypeLabel(attempt) {
     const app = String(attempt.app ?? attempt.gamification_app ?? "").trim().toUpperCase();
     return ({ VIRTUALPET: "Sahabat Virtual", BOSSFIGHT: "Boss Fight", MAPADVENTURE: "Petualangan Peta" })[app] || "Gamifikasi";
   }
-  return attempt.attempt_type === "TRYOUT" ? "Simulasi TKA" : attempt.attempt_type === "ASSIGNMENT" ? "Tugas Sekolah" : "Latihan Soal";
+  return attempt.attempt_type === "TRYOUT"
+    ? "Simulasi TKA"
+    : attempt.attempt_type === "ASSIGNMENT"
+      ? "Tugas Sekolah"
+      : attempt.attempt_type === "ASSESSMENT"
+        ? "Penilaian Awal"
+        : "Latihan Soal";
 }
 
 export function getHistoryPage(rows, requestedPage = 1) {

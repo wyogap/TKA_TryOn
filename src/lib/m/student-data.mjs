@@ -194,7 +194,7 @@ export function activityStreak(days) {
   return streak;
 }
 
-const SESSION_TYPES = new Set(["TRYOUT", "EXERCISE", "PRACTICE", "ASSIGNMENT", "GAMIFICATION"]);
+const SESSION_TYPES = new Set(["TRYOUT", "EXERCISE", "PRACTICE", "ASSIGNMENT", "ASSESSMENT", "GAMIFICATION"]);
 
 /** Layar game mobile per aplikasi gamifikasi (untuk melanjutkan sesi aktif). */
 const GAME_HREFS = {
@@ -224,7 +224,7 @@ export function attemptHref(attempt) {
 function typeBucket(attempt) {
   const type = normalizeKey(attempt?.attempt_type);
   if (type === "tryout") return "tryout";
-  if (["exercise", "practice", "assignment"].includes(type)) return "exam";
+  if (["exercise", "practice", "assignment", "assessment"].includes(type)) return "exam";
   return null;
 }
 

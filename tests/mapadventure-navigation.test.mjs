@@ -137,6 +137,9 @@ test("review kembali ke hasil di atas, Kemah Ilmu tanpa gate buka sumber, loader
   assert.ok(reviewStart > -1 && backLinkAt > reviewStart && backLinkAt < bossReviewAt);
 
   assert.doesNotMatch(page, /Buka sumber materi untuk melanjutkan/);
+  assert.match(page, /\{hasText \? \(\s*<LearningMaterial/);
+  assert.match(page, /Unduh \$\{url\.pdf \? "PDF" : "sumber materi"\}/);
+  assert.match(page, /isNative\(\)/);
   assert.match(page, /Sedang memuat data…/);
   assert.match(persistence, /const readOnly = timedStage[\s\S]*?: false;/);
 });

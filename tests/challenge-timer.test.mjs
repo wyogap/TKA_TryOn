@@ -62,7 +62,7 @@ test("start/resume share server classification; multi-subject resets before next
   // Resume ID harus mendispatch tipe dari server dan tetap menolak sesi game.
   for (const rpc of ["start_school_assignment", "resume_exam_attempt", "resume_student_exercise", "start_student_exercise"]) assert.ok(start.includes(`"${rpc}"`));
   assert.doesNotMatch(start, /"resume_tka_tryout"|const fallbackType/);
-  assert.match(start, /\["TRYOUT", "EXERCISE", "ASSIGNMENT"\]\.includes\(serverAttemptType\)/);
+  assert.match(start, /\["TRYOUT", "EXERCISE", "ASSIGNMENT", "ASSESSMENT"\]\.includes\(serverAttemptType\)/);
   assert.match(start, /Mode sesi latihan lama tidak lagi didukung/);
   assert.doesNotMatch(start, new RegExp(["start", "learning", "attempt"].join("_")));
   assert.doesNotMatch(start, new RegExp(["start", "exam", "attempt"].join("_")));

@@ -22,7 +22,7 @@ async function load({ subscribed = false, authenticated = true, independent = fa
       rpc: async (name, params) => { calls.push([name, params?.p_limit]); return { data: rows }; },
     },
   };
-  for (const name of ['Profile', 'Unsubscribed', 'ActiveAttempts', 'History', 'ActivityAttempts', 'Error', 'Loading', 'Redirecting']) {
+  for (const name of ['Profile', 'Unsubscribed', 'ActiveAttempts', 'History', 'ActivityAttempts', 'AssessmentSubjects', 'Error', 'Loading', 'Redirecting']) {
     context[`set${name}`] = (value) => { state[name] = value; };
   }
   await vm.runInNewContext(`${loader}\nloadDashboard()`, context);
@@ -32,7 +32,8 @@ async function load({ subscribed = false, authenticated = true, independent = fa
 for (const subscribed of [false, true]) {
   test(`dashboard memuat data untuk is_subscribed=${subscribed}`, async () => {
     const { calls, state, profile, rows } = await load({ subscribed });
-    assert.deepEqual(calls, [['get_student_active_attempts', undefined], ['get_student_history', 5], ['get_student_history', 0]]);
+    assert.deepEqual(calls, [['get_student_active_attempts', undefined], ['get_student_history', 5], ['get_student_history', 0], ['get_student_assessment_subjects', undefined]]);
+    assert.equal(state.AssessmentSubjects, rows);
     assert.equal(state.Unsubscribed, !subscribed);
     assert.equal(state.Profile, profile);
     for (const key of ['ActiveAttempts', 'History', 'ActivityAttempts']) assert.equal(state[key], rows);
