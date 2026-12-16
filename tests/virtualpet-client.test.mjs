@@ -143,8 +143,8 @@ test('UI source contract: server-only state/rewards, retry gate, ordered one-sho
   assert.match(hook, /tipsSeen.current = true/); assert.match(hook, /if \(!saved\) setHideTips\(previous\)/);
   assert.match(hook, /SHOW_TIPS: checked \? "0" : "1"/);
   assert.match(hook, /latest.current\?\.session/); assert.match(hook, /visibilitychange/); assert.match(hook, /"focus"/);
-  for (const field of ['q.text', 'q.instruction', 'content_text', 'media_description', 'file_url', 'option_code']) assert.ok(quiz.includes(field), field);
-  assert.match(quiz, /<BossFightChoices/);
+  assert.match(quiz, /<GamificationQuizModal/);
+  assert.match(quiz, /option_code/);
   assert.match(quiz, /<BossFightReview/);
   assert.match(quiz, /title="Review Hasil Kuis"/);
   // Review memakai records otoritatif server; kunci tidak pernah dihitung/dibaca di klien aktif.
@@ -158,11 +158,11 @@ test('UI source contract: server-only state/rewards, retry gate, ordered one-sho
   assert.match(quiz, /loadDrafts\(session\.attempt_id\)/);
   assert.match(quiz, /mergeAnswers\(session, cached\)/);
   assert.match(quiz, /disabled=\{frozen\}/);
-  assert.match(quiz, /last \? <button/);
+  assert.match(quiz, /hasNext=\{!last\}/);
   assert.doesNotMatch(quiz, /Kirim Jawaban|allConfirmed|setConfirmed|Jawaban benar!|Jawaban salah/);
   assert.doesNotMatch(quiz, /Konfirmasi Jawaban/);
   assert.match(room, /onNotify=\{notify\}/);
-  assert.match(quiz, /className="sm:hidden">Selesai/);
+  assert.match(quiz, /Selesaikan kuis/);
   assert.match(room, /aria-label="Reward yang didapat"/);
   assert.match(room, /pet.hydration === 0 \|\| pet.hunger === 0/);
   assert.match(room, /pingsan! (Butuh|Perlu) penyelamatan\./);
@@ -175,14 +175,14 @@ test('UI source contract: server-only state/rewards, retry gate, ordered one-sho
   assert.match(room, /\["hunger", "hydration", "rice", "water", "apple", "donut", "cake", "vitamin", "xp"\]/);
   assert.doesNotMatch(room, /<span>\{label\}<\/span>/);
   assert.match(room, /inline-flex items-center gap-2 rounded-full border/);
-  assert.match(quiz, /sm:hidden/);
+  assert.match(quiz, /GamificationQuizModal/);
   assert.doesNotMatch(quiz, /<select/);
   assert.match(room, /Total pertanyaan/);
   assert.match(room, /Review Jawaban/);
-  assert.match(room, /!reviewOpen && <h2 id="vp-result-title"/);
-  assert.match(room, /reviewOpen && <button type="button" onClick=\{\(\) => setReviewOpen\(false\)\}/);
+  assert.match(room, /!reviewOpen[\s\S]*?<h2 id="vp-result-title"/);
+  assert.match(room, /<GamificationReviewModal[\s\S]*?onBack=\{\(\) => setReviewOpen\(false\)\}/);
   assert.match(room, /flex flex-col gap-2 sm:flex-row sm:justify-end/);
-  assert.match(room, /reviewOpen \? <button type="button" className="vp-btn w-full bg-\[var\(--soft\)\] sm:w-auto"/);
+  assert.match(room, /GamificationReviewModal/);
   assert.match(hook, /Array\.isArray\(data\.review\)/);
   // Draft lokal ikut dibersihkan saat akun/sesi invalid; tidak pernah di-replay otomatis.
   assert.match(hook, /clearDrafts\(latest\.current\.session\.attempt_id\)/);
@@ -194,6 +194,6 @@ test('UI source contract: server-only state/rewards, retry gate, ordered one-sho
   // Semua pop-up mobile memakai rounded-b-none! agar mengalahkan unlayered .vp-panel { border-radius: 22px }.
   assert.doesNotMatch(room, /rounded-b-none(?!\!)/);
   assert.equal((room.match(/rounded-b-none!/g) || []).length, 6);
-  assert.match(quiz, /rounded-b-none!/);
-  assert.match(quiz, /Tanpa batas waktu/); assert.match(room, /result.correct/); assert.match(room, /result.rewards/);
+  assert.match(quiz, /GamificationQuizModal/);
+  assert.match(quiz, /timed=\{false\}/); assert.match(room, /result.correct/); assert.match(room, /result.rewards/);
 });

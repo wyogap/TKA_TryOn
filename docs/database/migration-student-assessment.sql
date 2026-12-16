@@ -320,6 +320,7 @@ AS $$
 DECLARE
   u uuid := auth.uid();
   lvl text;
+  subj_lvl text;
   g integer;
   subj text;
   aid uuid;
@@ -335,13 +336,17 @@ BEGIN
   END IF;
 
   SELECT lower(btrim(education_level)) INTO lvl FROM public.profiles WHERE id = u;
-  IF lvl IS NULL OR lvl NOT IN ('sd', 'smp', 'sma') OR right(lower(p_subject_code), length(lvl) + 1) <> '-' || lvl THEN
+  IF lvl IS NULL OR lvl NOT IN ('sd', 'smp', 'sma') THEN
     RAISE EXCEPTION 'Education level mismatch' USING ERRCODE = '42501';
   END IF;
 
-  SELECT name INTO subj FROM public.subjects
+  SELECT name, lower(btrim(coalesce(education_level_id, ''))) INTO subj, subj_lvl
+  FROM public.subjects
   WHERE subject_code = p_subject_code AND COALESCE(is_active, true);
   IF subj IS NULL THEN RAISE EXCEPTION 'Subject unavailable' USING ERRCODE = '22023'; END IF;
+  IF subj_lvl <> lvl THEN
+    RAISE EXCEPTION 'Education level mismatch' USING ERRCODE = '42501';
+  END IF;
 
   g := CASE lvl WHEN 'sd' THEN 6 WHEN 'smp' THEN 9 ELSE 12 END;
   PERFORM pg_advisory_xact_lock(hashtextextended('learning:user:' || u::text, 0));

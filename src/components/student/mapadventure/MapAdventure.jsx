@@ -31,6 +31,8 @@ import {
   BossFightChoices,
   BossFightReview,
 } from "@/components/student/fightboss/BossFightQuestions";
+import GamificationReviewModal from "@/components/student/gamification-review-modal";
+import GamificationQuizModal from "@/components/student/gamification-quiz-modal";
 import { IslandNavigation, TopicMap } from "./IslandMap";
 import useMapAdventure from "./useMapAdventure";
 import { useBackNavigationLock } from "@/lib/use-back-navigation-lock";
@@ -401,267 +403,141 @@ export function Quiz({ session, game }) {
       ? { options: visibleOptions, category_items: visibleStatements }
       : {}),
   } : q;
+  const mappedTools = visibleTools.map((tool) => {
+    const used = persistence.tools.some(
+      (t) =>
+        t.tool === tool.id &&
+        (t.question_id === q?.id || t.question_index === view.index),
+    );
+    const stock = persistence.inventory[tool.id] || 0;
+    const fiftySupported = persistence.local
+      ? ["PG_TUNGGAL", "PGK_MA", "PGK_KATEGORI"].includes(q?.type)
+      : q?.type === "PG_TUNGGAL";
+    const description = `${tool.name} � Stok: ${stock}${used ? " � Sudah digunakan" : ""}${tool.timedOnly && !timed ? " � Hanya tersedia pada soal bertimer" : ""}${persistence.local && !used ? " � Pengurangan stok saat sesi dikirim" : ""}`;
+    return {
+      id: tool.id,
+      symbol: tool.symbol,
+      name: tool.name,
+      stock,
+      description,
+      disabled:
+        game.busy ||
+        unsaved ||
+        readOnly ||
+        persistence.toolPending ||
+        (tool.timedOnly && !timed) ||
+        used ||
+        !(stock > 0) ||
+        (tool.id === "fiftyfifty" && !fiftySupported),
+      onUse: () =>
+        persistence.local
+          ? void persistence.applyTool(tool.id, q.id)
+          : game.run("use_tool", {
+              attempt_id: view.attempt_id,
+              question_id: q.id,
+              tool: tool.id,
+            }),
+    };
+  });
   return (
-    <Modal
-      title={`${STAGES.find((s) => s.id === view.stage)?.name || "Sesi tersimpan"} · Soal ${view.index + 1}/${view.total}`}
+    <GamificationQuizModal
+      title={STAGES.find((s) => s.id === view.stage)?.name || "Sesi tersimpan"}
       subtitle={STAGES.find((s) => s.id === view.stage)?.requirement}
+      questionIndex={view.index}
+      totalQuestions={view.total}
+      timed={timed}
+      seconds={seconds ?? 0}
+      percent={percent}
+      question={questionView}
+      selection={(visibleOptions || []).flatMap((option, i) =>
+        answerDraft.option_codes?.includes(option.option_code) ? [i] : [],
+      )}
+      selected={(visibleOptions || []).findIndex((option) =>
+        answerDraft.option_codes?.includes(option.option_code),
+      )}
+      categories={answerDraft.category_answers || {}}
+      disabled={game.busy || navigating || readOnly}
+      onSelect={(i) => {
+        const code = visibleOptions[i]?.option_code;
+        if (!code) return;
+        const current = answerDraft.option_codes || [];
+        const option_codes =
+          q.type === "PG_TUNGGAL"
+            ? [code]
+            : current.includes(code)
+              ? current.filter((item) => item !== code)
+              : [...current, code];
+        changeDraft({ option_codes });
+      }}
+      onCategory={(number, value) => {
+        changeDraft({
+          category_answers: {
+            ...(answerDraft.category_answers || {}),
+            [number]: value,
+          },
+        });
+      }}
+      tools={mappedTools}
+      clueText={effects.clue || ""}
+      errorMessage={game.error || game.notice}
+      toastMessage={game.error || game.notice || saveStatus || ""}
+      statusMessage={
+        readOnly
+          ? "Waktu habis. Jawaban tersimpan sudah dikunci; hasil tersedia setelah sesi selesai."
+          : saveStatus || ""
+      }
+      canPrev={!game.busy && !!q && view.index > 0}
+      hasNext={hasNext}
+      onPrev={() =>
+        navigate("previous", {
+          attempt_id: view.attempt_id,
+          question_id: q.id,
+        })
+      }
+      onNext={() =>
+        navigate("next", {
+          attempt_id: view.attempt_id,
+          question_id: q.id,
+        })
+      }
+      onFinish={() =>
+        navigate("complete_node", {
+          nodeId: view.nodeId,
+          attempt_id: view.attempt_id,
+        })
+      }
+      finishLabel="Selesaikan sesi"
+      busy={game.busy || !q}
       onClose={game.busy || unsaved ? undefined : game.closeQuiz}
       closeOnBackdrop
-      bodyClass="pt-1! px-5! pb-5! sm:pt-1! sm:px-7! sm:pb-7!"
-    >
-      {timed && <div className="mb-3">
-        <p role="timer" className="mb-2 font-bold">Sisa waktu: {seconds ?? 0} detik</p>
-        <div role="progressbar" aria-label="Sisa waktu Misi Sampingan" aria-valuemin={0} aria-valuemax={totalSeconds} aria-valuenow={Math.min(totalSeconds, seconds ?? 0)} aria-valuetext={`${seconds ?? 0} dari ${totalSeconds} detik tersisa`} className="h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
-          <div style={{ width: `${percent}%` }} className="h-full bg-indigo-600" />
-        </div>
-      </div>}
-      {q && (
-        <>
-          {q.stimulus && (
-            <aside className="mb-4 rounded-2xl bg-sky-50 p-4 dark:bg-slate-800">
-              {q.stimulus.title && <strong>{q.stimulus.title}</strong>}
-              {q.stimulus.content_text && <LearningMaterial value={q.stimulus.content_text} />}
-              {q.stimulus.media_description && <p>{q.stimulus.media_description}</p>}
-              {safeMaterialUrl(q.stimulus.file_url) && (
-                <a
-                  className="text-indigo-600 underline"
-                  href={safeMaterialUrl(q.stimulus.file_url).href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Buka stimulus ↗
-                </a>
-              )}
-            </aside>
-          )}
-          <div className="mb-5 text-lg font-bold">
-            <LearningMaterial value={q.text} />
-          </div>
-          <fieldset disabled={readOnly || navigating || persistence.toolPending} className="space-y-3">
-            <legend className="sr-only">Jawaban soal</legend>
-            <BossFightChoices
-              showInstructions={false}
-              question={{
-                ...questionView,
-                optionDetails: visibleOptions,
-                options: visibleOptions.map((option) => option.option_text),
-              }}
-              selection={visibleOptions.flatMap((option, i) =>
-                answerDraft.option_codes?.includes(option.option_code)
-                  ? [i]
-                  : [],
-              )}
-              selected={visibleOptions.findIndex((option) =>
-                answerDraft.option_codes?.includes(option.option_code),
-              )}
-              categories={answerDraft.category_answers || {}}
-              disabled={readOnly || navigating || persistence.toolPending}
-              onSelect={(i) => {
-                const code = visibleOptions[i].option_code;
-                void changeDraft({
-                  option_codes:
-                    q.type === "PG_TUNGGAL"
-                      ? [code]
-                      : draft.option_codes?.includes(code)
-                        ? draft.option_codes.filter(
-                            (value) => value !== code,
-                          )
-                        : [
-                            ...(draft.option_codes || []).filter(
-                              (value) => !effects.eliminated?.includes(value),
-                            ),
-                            code,
-                          ],
-                });
-              }}
-              onCategory={(number, value) => {
-                void changeDraft({
-                  category_answers: {
-                    ...draft.category_answers,
-                    [number]: value,
-                  },
-                });
-              }}
-            />
-          </fieldset>
-          {!readOnly && (
-            <>
-              {effects.clue && (
-                <p className="mt-4 whitespace-pre-wrap rounded-xl bg-amber-100 p-4 text-amber-900">
-                  💡 {effects.clue}
-                </p>
-              )}
-            </>
-          )}
-          {visibleTools.length > 0 && (
-            <>
-              <div className="my-5 flex flex-wrap gap-2">
-                {visibleTools.map((tool) => {
-                  const used = persistence.tools.some(
-                    (t) =>
-                      t.tool === tool.id &&
-                      (t.question_id === q.id ||
-                        t.question_index === view.index),
-                  );
-                  const stock = persistence.inventory[tool.id] || 0;
-                  const fiftySupported = persistence.local
-                    ? ["PG_TUNGGAL", "PGK_MA", "PGK_KATEGORI"].includes(q.type)
-                    : q.type === "PG_TUNGGAL";
-                  const description = `${tool.name} · Stok: ${stock}${used ? " · Sudah digunakan" : ""}${tool.timedOnly && !timed ? " · Hanya tersedia pada soal bertimer" : ""}${persistence.local && !used ? " · Pengurangan stok saat sesi dikirim" : ""}`;
-                  return (
-                    <span
-                      key={tool.id}
-                      className="group relative inline-flex"
-                      tabIndex={0}
-                      aria-label={description}
-                    >
-                      <button
-                        className="rounded-xl border px-3 py-2 text-sm disabled:opacity-40"
-                        aria-label={description}
-                        aria-describedby={`map-tool-${tool.id}`}
-                        disabled={
-                          game.busy || unsaved || readOnly || persistence.toolPending ||
-                          (tool.timedOnly && !timed) ||
-                          used ||
-                          !(stock > 0) ||
-                          (tool.id === "fiftyfifty" && !fiftySupported)
-                        }
-                        onClick={() =>
-                          persistence.local
-                            ? void persistence.applyTool(tool.id, q.id)
-                            : game.run("use_tool", {
-                                attempt_id: view.attempt_id,
-                                question_id: q.id,
-                                tool: tool.id,
-                              })
-                        }
-                      >
-                        <span aria-hidden="true">
-                          {tool.symbol} {stock}
-                        </span>
-                      </button>
-                      <span
-                        id={`map-tool-${tool.id}`}
-                        role="tooltip"
-                        className="pointer-events-none absolute bottom-full left-0 z-10 mb-2 hidden w-48 rounded-lg bg-slate-950 p-2 text-xs text-white group-hover:block group-focus-within:block"
-                      >
-                        {description}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </>
-      )}
-      <div className="mt-5 space-y-3">
-        {(game.error || game.notice) && (
-          <p
-            role={game.error ? "alert" : "status"}
-            className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900"
-          >
-            {game.error || game.notice}
-          </p>
-        )}
-        {readOnly && <p role="status" className="rounded-xl bg-amber-100 p-3 text-sm text-slate-900">Waktu habis. Jawaban tersimpan sudah dikunci; hasil tersedia setelah sesi selesai.</p>}
-        {saveStatus && <p role="status" className="text-sm text-amber-700">{saveStatus}</p>}
-        <nav
-          aria-label="Navigasi soal"
-          className="flex flex-nowrap items-center gap-2"
-        >
-          <div className="ml-auto flex flex-nowrap items-center gap-2">
-            <button
-              aria-label="Sebelumnya"
-              className={`${button} px-3! sm:px-5!`}
-              disabled={game.busy || !q || view.index <= 0}
-              onClick={() =>
-                navigate("previous", {
-                  attempt_id: view.attempt_id,
-                  question_id: q.id,
-                })
-              }
-            >
-              <ArrowLeft size={18} className="sm:hidden" />
-              <span className="hidden sm:inline">Sebelumnya</span>
-            </button>
-            {hasNext ? (
-              <button
-                aria-label="Berikutnya"
-                className={`${button} px-3! sm:px-5!`}
-                disabled={game.busy || !q}
-                onClick={() =>
-                  navigate("next", {
-                    attempt_id: view.attempt_id,
-                    question_id: q.id,
-                  })
-                }
-              >
-                <ArrowRight size={18} className="sm:hidden" />
-                <span className="hidden sm:inline">Berikutnya</span>
-              </button>
-            ) : (
-              <button
-                aria-label="Selesaikan sesi"
-                className={`${button} px-3! sm:px-5!`}
-                disabled={game.busy || !q}
-                onClick={() =>
-                  navigate("complete_node", {
-                    nodeId: view.nodeId,
-                    attempt_id: view.attempt_id,
-                  })
-                }
-              >
-                <span className="sm:hidden">Selesaikan</span>
-                <span className="hidden sm:inline">Selesaikan sesi</span>
-              </button>
-            )}
-          </div>
-        </nav>
-      </div>
-    </Modal>
+      titleId="mapadventure-quiz-title"
+    />
   );
 }
 function AdventureResult({ result, onClose }) {
   const [reviewing, setReviewing] = useState(false);
   const stage = STAGES.find((item) => item.id === result.stage);
+  if (reviewing) {
+    return (
+      <GamificationReviewModal
+        ariaLabel="Review Hasil Petualangan"
+        onBack={() => setReviewing(false)}
+      >
+        <BossFightReview
+          records={mapadventureReviewRecords(result.review)}
+          pvp={false}
+          title="Review Hasil Petualangan"
+          navigationId="mapadventure-review-navigation"
+        />
+      </GamificationReviewModal>
+    );
+  }
   return (
     <Modal
-      title={
-        reviewing
-          ? "Review Petualangan"
-          : result.passed
-            ? "🏆 Tahap selesai!"
-            : "🌱 Terus bertumbuh"
-      }
+      title={result.passed ? "🏆 Tahap selesai!" : "🌱 Terus bertumbuh"}
       onClose={onClose}
-      hideHeader={reviewing}
     >
-      {reviewing ? (
-        <>
-          <div className="mb-4">
-            <button
-              type="button"
-              onClick={() => setReviewing(false)}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 hover:underline dark:text-indigo-400"
-            >
-              <span aria-hidden="true">←</span> Kembali ke hasil
-            </button>
-          </div>
-          <BossFightReview
-            records={mapadventureReviewRecords(result.review)}
-            pvp={false}
-            title="Review Hasil Petualangan"
-            navigationId="mapadventure-review-navigation"
-          />
-          <div className="mt-5 flex justify-end">
-            <button className={`${button} w-full sm:w-auto`} onClick={() => setReviewing(false)}>
-              Kembali ke hasil
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
+      <>
           <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-violet-600 to-fuchsia-500 p-7 text-center text-white shadow-lg">
             <p className="mt-4 text-sm font-bold uppercase tracking-widest text-indigo-100">
               {stage?.name}
@@ -732,7 +608,6 @@ function AdventureResult({ result, onClose }) {
             </p>
           )}
         </>
-      )}
     </Modal>
   );
 }
