@@ -413,7 +413,7 @@ export function Quiz({ session, game }) {
     const fiftySupported = persistence.local
       ? ["PG_TUNGGAL", "PGK_MA", "PGK_KATEGORI"].includes(q?.type)
       : q?.type === "PG_TUNGGAL";
-    const description = `${tool.name} � Stok: ${stock}${used ? " � Sudah digunakan" : ""}${tool.timedOnly && !timed ? " � Hanya tersedia pada soal bertimer" : ""}${persistence.local && !used ? " � Pengurangan stok saat sesi dikirim" : ""}`;
+    const description = `${tool.name} · Stok: ${stock}${used ? " · Sudah digunakan" : ""}${tool.timedOnly && !timed ? " · Hanya tersedia pada soal bertimer" : ""}`;
     return {
       id: tool.id,
       symbol: tool.symbol,
