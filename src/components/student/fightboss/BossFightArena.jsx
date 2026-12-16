@@ -1518,7 +1518,7 @@ export default function BossFightArena() {
                     }
                   }
                 }}
-                className={`w-full overflow-y-auto border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 ${review ? "h-dvh max-w-3xl rounded-none px-4 py-6 sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl sm:py-8" : "max-h-[90dvh] max-w-lg rounded-3xl p-6 sm:p-8"}`}
+                className={`w-full overflow-y-auto border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900 ${review ? "h-dvh max-w-3xl rounded-none px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl sm:py-8" : "max-h-[90dvh] max-w-lg rounded-3xl p-6 sm:p-8"}`}
               >
                 {review ? (
                   <>

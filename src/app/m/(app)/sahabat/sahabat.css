@@ -1,6 +1,6 @@
 .m-pet-room main {
   padding-top: 12px;
-  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  padding-bottom: calc(32px + env(safe-area-inset-bottom));
 }
 
 .m-pet-room > header {
