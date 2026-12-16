@@ -14,6 +14,7 @@ import { Card, Notice } from "@/components/m/ui";
 const COPY = {
   simulasi: { title: "Simulasi TKA", cta: "Mulai Simulasi", busy: "Menyiapkan sesi…", fallback: "Gagal memulai simulasi. Silakan coba kembali." },
   latihan: { title: "Latihan Soal", cta: "Mulai Latihan", busy: "Menyiapkan latihan…", fallback: "Latihan gagal dimulai." },
+  asesmen: { title: "Penilaian Awal", cta: "Mulai Penilaian", busy: "Menyiapkan penilaian…", fallback: "Gagal memulai penilaian. Silakan coba kembali." },
 };
 
 function StartForm({ mode }) {
@@ -30,7 +31,9 @@ function StartForm({ mode }) {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data, error } = await supabase.rpc("get_student_subjects");
+      const { data, error } = await supabase.rpc(
+        mode === "asesmen" ? "get_student_assessment_subjects" : "get_student_subjects",
+      );
       if (!active) return;
       if (error) setSubjects({ loading: false, rows: [], error: error.message || "Gagal memuat mata pelajaran." });
       else setSubjects({ loading: false, rows: Array.isArray(data) ? data : [], error: "" });
@@ -39,7 +42,7 @@ function StartForm({ mode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [mode]);
 
   const subject = subjects.rows.find((item) => item.subject_code === selected);
   const summary = tryoutSummary(subject);
@@ -55,7 +58,9 @@ function StartForm({ mode }) {
       const { data, error } =
         mode === "simulasi"
           ? await supabase.rpc("start_tka_tryout", { p_tka_code: summary.tkaCode })
-          : await supabase.rpc("start_student_exercise", exerciseArgs(subject.subject_code, count));
+          : mode === "asesmen"
+            ? await supabase.rpc("start_student_assessment", { p_subject_code: subject.subject_code })
+            : await supabase.rpc("start_student_exercise", exerciseArgs(subject.subject_code, count));
       if (error) throw error;
       const found = getSubjectSessionConflict(data);
       if (found) {
@@ -76,11 +81,21 @@ function StartForm({ mode }) {
     <div className="space-y-4">
       <div>
         <p className="text-sm font-extrabold">Mata pelajaran</p>
-        <p className="text-xs text-slate-500">Pilih satu mata pelajaran.</p>
+        <p className="text-xs text-slate-500">
+          {mode === "asesmen"
+            ? "Pilih mata pelajaran yang belum pernah dinilai untuk memetakan penguasaan materi dan mendapatkan rekomendasi belajar."
+            : "Pilih satu mata pelajaran."}
+        </p>
       </div>
       {subjects.loading && <p role="status" className="text-sm text-slate-500">Memuat mata pelajaran…</p>}
       {subjects.error && <Notice tone="error">{subjects.error}</Notice>}
-      {!subjects.loading && !subjects.error && subjects.rows.length === 0 && <Notice tone="warn">Data mata pelajaran belum diterima.</Notice>}
+      {!subjects.loading && !subjects.error && subjects.rows.length === 0 && (
+        <Notice tone={mode === "asesmen" ? "info" : "warn"}>
+          {mode === "asesmen"
+            ? "Semua mata pelajaran untuk jenjangmu sudah memiliki hasil Penilaian Awal."
+            : "Data mata pelajaran belum diterima."}
+        </Notice>
+      )}
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Mata pelajaran">
         {subjects.rows.map((item) => (
           <button
@@ -119,6 +134,17 @@ function StartForm({ mode }) {
           </div>
           <p className="text-xs text-slate-500">Soal dipilih adaptif berdasarkan kompetensimu. Tanpa batas waktu.</p>
         </div>
+      )}
+
+      {mode === "asesmen" && (
+        <Card>
+          <p className="text-xs font-bold text-slate-500">Ringkasan</p>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+            <div><p className="text-[11px] text-slate-500">Mapel</p><p className="text-sm font-extrabold">{subject?.name || "—"}</p></div>
+            <div><p className="text-[11px] text-slate-500">Soal</p><p className="text-sm font-extrabold">{subject ? "Maks. 30" : "—"}</p></div>
+            <div><p className="text-[11px] text-slate-500">Durasi</p><p className="text-sm font-extrabold">Tidak ada batas waktu</p></div>
+          </div>
+        </Card>
       )}
 
       {mode === "simulasi" && (
@@ -170,7 +196,7 @@ export default function StartSession({ mode }) {
   return (
     <div className="space-y-4">
       <div>
-        <Link href="/m/aktivitas" className="flex min-h-11 items-center gap-1 text-sm font-bold text-indigo-600">
+        <Link href={mode === "asesmen" ? "/m/beranda" : "/m/aktivitas"} className="flex min-h-11 items-center gap-1 text-sm font-bold text-indigo-600 dark:text-white">
           <ChevronLeft size={18} aria-hidden="true" />
           {COPY[mode].title}
         </Link>

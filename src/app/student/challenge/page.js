@@ -189,7 +189,7 @@ function ChallengeContent() {
 
       // Jangan mengasumsikan resume ID selalu tryout; klasifikasi server wajib valid.
       const serverAttemptType = String(data.attempt_type || "").toUpperCase();
-      if (!["TRYOUT", "EXERCISE", "ASSIGNMENT"].includes(serverAttemptType)) {
+      if (!["TRYOUT", "EXERCISE", "ASSIGNMENT", "ASSESSMENT"].includes(serverAttemptType)) {
         throw new Error("Tipe sesi dari server tidak valid. Buka sesi melalui halaman asalnya.");
       }
       attemptTypeRef.current = serverAttemptType;
@@ -307,7 +307,7 @@ function ChallengeContent() {
           const saveRpc =
             attemptTypeRef.current === "TRYOUT"
               ? "save_tka_answer"
-              : attemptTypeRef.current === "EXERCISE" || attemptTypeRef.current === "ASSIGNMENT"
+              : attemptTypeRef.current === "EXERCISE" || attemptTypeRef.current === "ASSIGNMENT" || attemptTypeRef.current === "ASSESSMENT"
                 ? "save_exercise_answer"
                 : "save_exam_answer";
           const { error: saveError } = await supabase.rpc(saveRpc, {
@@ -517,7 +517,7 @@ function ChallengeContent() {
       const submitRpc =
         attemptTypeRef.current === "TRYOUT"
           ? "submit_tka_attempt"
-          : attemptTypeRef.current === "EXERCISE" || attemptTypeRef.current === "ASSIGNMENT"
+          : attemptTypeRef.current === "EXERCISE" || attemptTypeRef.current === "ASSIGNMENT" || attemptTypeRef.current === "ASSESSMENT"
             ? "submit_exercise_attempt"
             : "submit_exam_attempt";
       const { data, error: submitError } = await supabase.rpc(submitRpc, {
@@ -709,7 +709,9 @@ function ChallengeContent() {
       ? "Review Hasil Simulasi TKA"
       : reviewAttemptType === "ASSIGNMENT"
         ? "Review Hasil Tugas Sekolah"
-        : "Review Hasil Latihan Soal";
+        : reviewAttemptType === "ASSESSMENT"
+          ? "Review Hasil Penilaian Awal"
+          : "Review Hasil Latihan Soal";
 
   useEffect(() => {
     const navigation = document.getElementById("review-question-navigation");

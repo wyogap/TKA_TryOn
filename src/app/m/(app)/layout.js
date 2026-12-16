@@ -16,7 +16,7 @@ export default function AppLayout({ children }) {
 
   return (
     <MobileGuard>
-      <Container className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${isPetPage ? "p-0" : "px-4 pb-6 pt-[max(env(safe-area-inset-top),16px)]"}`}>
+      <Container className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${isPetPage ? "p-0 pb-[env(safe-area-inset-bottom)]" : "px-4 pb-6 pt-[max(env(safe-area-inset-top),16px)]"}`}>
         {children}
       </Container>
       {!hideBottomNav && <BottomNav />}

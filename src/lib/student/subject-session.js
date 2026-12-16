@@ -1,4 +1,4 @@
-const labels = { EXERCISE: "latihan", ASSIGNMENT: "tugas sekolah", TRYOUT: "tryout" };
+const labels = { EXERCISE: "latihan", ASSIGNMENT: "tugas sekolah", ASSESSMENT: "penilaian awal", TRYOUT: "tryout" };
 
 // A conflict is not a successful start. Never navigate automatically across types.
 export function getSubjectSessionConflict(data) {

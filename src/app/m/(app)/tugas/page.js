@@ -28,7 +28,7 @@ export default function MobileAssignments() {
 
   return (
     <div className="space-y-4">
-      <Link href="/m/beranda" className="flex min-h-11 items-center gap-1 text-sm font-bold text-indigo-600">
+      <Link href="/m/beranda" className="flex min-h-11 items-center gap-1 text-sm font-bold text-indigo-600 dark:text-white">
         <ChevronLeft size={18} aria-hidden="true" />
         Tugas Sekolah
       </Link>

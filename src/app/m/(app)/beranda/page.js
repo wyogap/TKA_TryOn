@@ -77,9 +77,11 @@ function ResumeCard({ attempt }) {
     ? "Simulasi TKA"
     : type === "ASSIGNMENT"
       ? "Tugas Sekolah"
-      : type === "GAMIFICATION"
-        ? "Gamifikasi"
-        : "Latihan Soal";
+      : type === "ASSESSMENT"
+        ? "Penilaian Awal"
+        : type === "GAMIFICATION"
+          ? "Gamifikasi"
+          : "Latihan Soal";
   return (
     <section aria-label="Lanjutkan sesi aktif" className="rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-600 p-4 text-white">
       <p className="text-xs text-indigo-100">▶ Lanjutkan sesi aktif</p>
@@ -88,6 +90,26 @@ function ResumeCard({ attempt }) {
       </p>
       <Link href={attemptHref(attempt)} className="mt-3 inline-block rounded-full bg-white px-4 py-2 text-sm font-bold text-indigo-700 dark:text-white">
         Lanjut
+      </Link>
+    </section>
+  );
+}
+
+function AssessmentCta() {
+  return (
+    <section
+      aria-label="Penilaian Awal"
+      className="rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-sky-50 p-4 dark:border-indigo-800 dark:from-indigo-950 dark:to-sky-950"
+    >
+      <p className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">🧭 Penilaian Awal</p>
+      <p className="mt-1 text-base font-extrabold text-slate-900 dark:text-slate-100">
+        Ukur kemampuanmu saat ini agar system bisa membantu proses belajar kamu jadi lebih efektif.
+      </p>
+      <Link
+        href="/m/asesmen"
+        className="mt-3 inline-flex min-h-10 items-center justify-center rounded-full bg-indigo-600 px-4 py-2 text-xs font-bold text-white dark:bg-indigo-500"
+      >
+        Mulai Penilaian Awal
       </Link>
     </section>
   );
@@ -287,8 +309,12 @@ export default function MobileHome() {
         beginLoad(PRELOAD_KEYS.riwayatHistory, () => supabase.rpc("get_student_history", { p_limit: 500 })),
         managed ? supabase.rpc("get_student_assignments") : Promise.resolve({ data: null }),
         managed ? supabase.rpc("get_mstudent_actions", { p_kind: "SCHEDULED_TRYOUT", p_page: 1 }) : Promise.resolve({ data: null }),
+        supabase.rpc("get_student_assessment_subjects").then(
+          (res) => res,
+          () => ({ data: [], error: null }),
+        ),
       ];
-      const [active_, weak, history, assignments, tryouts] = await Promise.allSettled(calls);
+      const [active_, weak, history, assignments, tryouts, assessment] = await Promise.allSettled(calls);
       if (!active) return;
       const value = (settled) => (settled.status === "fulfilled" && !settled.value.error ? settled.value.data : null);
       const failed = [active_, weak, history].some((settled) => settled.status === "rejected" || settled.value?.error);
@@ -303,6 +329,7 @@ export default function MobileHome() {
         assignments: Array.isArray(value(assignments)) ? value(assignments) : [],
         now: Date.now(),
         tryouts: Array.isArray(value(tryouts)?.rows) ? value(tryouts).rows : [],
+        assessmentSubjects: Array.isArray(value(assessment)) ? value(assessment) : [],
       });
       if (needsRetry) scheduleRetry();
     }
@@ -381,6 +408,9 @@ export default function MobileHome() {
             </Toast>
           )}
           {resume && <ResumeCard attempt={resume} />}
+          {Array.isArray(data.assessmentSubjects) && data.assessmentSubjects.length > 0 && (
+            <AssessmentCta />
+          )}
           <ActivityStrip attempts={data.history} />
           <PetStatusCard />
           <WeakTopicsCta items={weakList} />

@@ -36,6 +36,7 @@ import useMapAdventure from "./useMapAdventure";
 import { useBackNavigationLock } from "@/lib/use-back-navigation-lock";
 import RecoverySettings from "./RecoverySettings";
 import { useTheme } from "@/components/theme-provider";
+import { isNative } from "@/lib/m/native";
 import useQuizPersistence from "./useQuizPersistence";
 import "./mapadventure.css";
 
@@ -225,6 +226,9 @@ function MaterialReaderSession({ material, game }) {
   const [deadline] = useState(() => performance.now() + materialWaitSeconds(material) * 1000);
   const [seconds, setSeconds] = useState(() => Math.ceil(materialWaitSeconds(material)));
   const [eligible, setEligible] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const nativeApp = isNative();
   const url = safeMaterialUrl(material.url);
   const hasText = hasMaterialContent(material.text);
   useEffect(() => {
@@ -238,6 +242,46 @@ function MaterialReaderSession({ material, game }) {
     document.addEventListener("visibilitychange", tick);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
   }, [completed, deadline, seconds]);
+  async function handleDownload(href) {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadError("");
+    let filename = "materi-pembelajaran";
+    try {
+      const parsed = new URL(href);
+      const last = decodeURIComponent(parsed.pathname.split("/").filter(Boolean).pop() || "");
+      if (last) filename = last;
+    } catch {}
+    try {
+      const response = await fetch(href);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = filename;
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      // Fallback jika host tujuan memblokir CORS: picu unduhan langsung lewat browser/WebView.
+      try {
+        const anchor = document.createElement("a");
+        anchor.href = href;
+        anchor.download = filename;
+        anchor.style.display = "none";
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+      } catch {
+        setDownloadError("File belum dapat diunduh. Pastikan koneksi internet aktif.");
+      }
+    } finally {
+      if (active.current) setDownloading(false);
+    }
+  }
   const disabled = saving || (completed ? false : game.busy || !eligible || seconds > 0 || (!hasText && !url));
   async function claim() {
     if (disabled || submitting.current) return;
@@ -265,9 +309,20 @@ function MaterialReaderSession({ material, game }) {
           {saving ? "Menyimpan…" : "Selesai membaca"}
         </button>
       </>}>
-      <LearningMaterial value={hasText ? material.text :
-        "Materi teks belum tersedia. Buka sumber materi di bawah bila tersedia."} />
-      {!hasText && url?.pdf && (
+      {hasText ? (
+        <LearningMaterial value={material.text} />
+      ) : url ? (
+        <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">
+          {nativeApp
+            ? "Materi teks belum tersedia. Unduh sumber materi melalui tombol di bawah."
+            : "Materi teks belum tersedia. Buka atau unduh sumber materi melalui tautan di bawah."}
+        </p>
+      ) : !material.url ? (
+        <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">
+          Materi pembelajaran belum tersedia.
+        </p>
+      ) : null}
+      {!hasText && url?.pdf && !nativeApp && (
         <iframe
           title="PDF materi pembelajaran"
           src={url.href}
@@ -277,14 +332,29 @@ function MaterialReaderSession({ material, game }) {
         />
       )}
       {url && (
-        <a
-          href={url.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mb-4 inline-block font-bold text-indigo-600 underline"
-        >
-          Buka {url.pdf ? "PDF" : "sumber materi"} di tab baru ↗
-        </a>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          {!nativeApp && (
+            <a
+              href={url.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-block font-bold text-indigo-600 underline"
+            >
+              Buka {url.pdf ? "PDF" : "sumber materi"} di tab baru ↗
+            </a>
+          )}
+          <button
+            type="button"
+            disabled={downloading}
+            onClick={() => handleDownload(url.href)}
+            className="inline-flex min-h-10 items-center rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-bold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+          >
+            {downloading ? "Mengunduh…" : `Unduh ${url.pdf ? "PDF" : "sumber materi"} ⬇️`}
+          </button>
+        </div>
+      )}
+      {downloadError && (
+        <p className="mb-3 text-sm text-rose-600">{downloadError}</p>
       )}
       {material.url && !url && (
         <p className="mb-3 text-rose-600">

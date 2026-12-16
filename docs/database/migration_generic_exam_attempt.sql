@@ -47,7 +47,7 @@ BEGIN
   -- Tag gamification adalah pagar terakhir: sesi privat yang hilang tidak boleh
   -- membuat attempt game bisa disubmit lewat jalur generik.
   IF kind='GAMIFICATION' THEN RAISE EXCEPTION 'Use the game-specific RPC' USING ERRCODE='42501'; END IF;
-  IF kind='EXERCISE' OR kind='ASSIGNMENT' THEN RETURN public.submit_exercise_attempt(p_attempt_id); END IF;
+  IF kind='EXERCISE' OR kind='ASSIGNMENT' OR kind='ASSESSMENT' THEN RETURN public.submit_exercise_attempt(p_attempt_id); END IF;
   -- All counters belong to delegated submit RPCs, never to this dispatcher.
   -- The attempt lock and downstream IN_PROGRESS guard serialize retries.
   RETURN public.submit_tka_attempt(p_attempt_id);
@@ -81,6 +81,7 @@ BEGIN
   IF kind='GAMIFICATION' THEN RAISE EXCEPTION 'Use the game-specific RPC' USING ERRCODE='42501'; END IF;
   IF kind='EXERCISE' THEN RETURN public.save_exercise_answer(p_attempt_id,p_question_id,p_answer_payload); END IF;
   IF kind='ASSIGNMENT' THEN RETURN public.save_exercise_answer(p_attempt_id,p_question_id,p_answer_payload); END IF;
+  IF kind='ASSESSMENT' THEN RETURN public.save_exercise_answer(p_attempt_id,p_question_id,p_answer_payload); END IF;
   RETURN public.save_tka_answer(p_attempt_id,p_question_id,p_answer_payload);
 END $$;
 
@@ -109,6 +110,7 @@ BEGIN
   IF kind='GAMIFICATION' THEN RAISE EXCEPTION 'Use the game-specific RPC' USING ERRCODE='42501'; END IF;
   IF kind='EXERCISE' THEN RETURN public.resume_student_exercise(p_attempt_id); END IF;
   IF kind='ASSIGNMENT' THEN RETURN public.resume_student_exercise(p_attempt_id); END IF;
+  IF kind='ASSESSMENT' THEN RETURN public.resume_student_exercise(p_attempt_id); END IF;
   RETURN public.resume_tka_tryout(p_attempt_id);
 END $$;
 
