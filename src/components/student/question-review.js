@@ -11,7 +11,7 @@ export function QuestionNavigation({
   className = "",
 }) {
   return (
-    <div id={id} className={`scroll-mt-24 rounded-xl bg-white p-5 text-slate-900 shadow-sm dark:bg-slate-900 dark:text-slate-100 ${className}`}>
+    <div id={id} className={`scroll-mt-24 rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 ${className}`}>
       <h2 className="text-xl font-extrabold">{title}</h2>
       <nav
         className="mt-4 flex flex-wrap gap-2"
