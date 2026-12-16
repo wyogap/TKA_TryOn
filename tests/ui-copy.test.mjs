@@ -24,7 +24,9 @@ test("teks aplikasi memakai sapaan kamu/-mu tanpa mengubah kata seperti beranda"
       // Pengecualian hanya untuk pesan batas trial yang diwajibkan persis oleh produk.
       const requiredTrialCopy = path === "src/lib/student/tryout-access.mjs"
         && line === 'export const TRYOUT_LIMIT_MESSAGE = "Anda sudah melebihi batasan mencoba fitur ini. Silahkan berlangganan untuk bisa menggunakan fitur ini lagi.";';
-      if (/\banda\b/i.test(line) && !requiredTrialCopy) violations.push(`${path}:${index + 1}`);
+      // Dokumen hukum (kebijakan privasi, ketentuan layanan) memang memakai ragam formal "Anda".
+      const legalRegister = path.startsWith("src/components/legal/");
+      if (/\banda\b/i.test(line) && !requiredTrialCopy && !legalRegister) violations.push(`${path}:${index + 1}`);
     });
   }
   assert.deepEqual(violations, [], "Sapaan formal masih ditemukan pada teks aplikasi");
