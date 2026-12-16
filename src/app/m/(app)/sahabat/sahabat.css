@@ -1,6 +1,11 @@
+.m-pet-room .vp-app {
+  min-height: 0;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
 .m-pet-room main {
-  padding-top: 12px;
-  padding-bottom: calc(32px + env(safe-area-inset-bottom));
+  padding-top: 8px;
+  padding-bottom: 12px;
 }
 
 .m-pet-room > header {

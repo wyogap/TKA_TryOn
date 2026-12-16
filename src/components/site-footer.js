@@ -17,6 +17,9 @@ export default function SiteFooter() {
           <Link href="/privacy" className="underline-offset-2 hover:underline">
             Kebijakan Privasi
           </Link>
+          <Link href="/terms" className="underline-offset-2 hover:underline">
+            Persyaratan Layanan
+          </Link>
           <p>SKILL ON • CONFIDENCE ON</p>
         </div>
       </div>
