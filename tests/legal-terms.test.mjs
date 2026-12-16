@@ -61,4 +61,3 @@ test('footer menauti persyaratan layanan', () => {
   assert.match(footer, /<Link href="\/terms"/);
   assert.match(footer, /Persyaratan Layanan/);
 });
-p
