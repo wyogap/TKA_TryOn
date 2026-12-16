@@ -1,6 +1,6 @@
 .m-pet-room main {
   padding-top: 12px;
-  padding-bottom: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
 .m-pet-room > header {
@@ -20,11 +20,7 @@
   display: none;
 }
 
-/* Pastikan halaman utama, popup, dan toast VirtualPet tidak tertutup bilah navigasi Android. */
-.m-pet-room {
-  padding-bottom: env(safe-area-inset-bottom);
-}
-
+/* Pastikan popup dan toast VirtualPet tidak tertutup bilah navigasi Android. */
 .m-pet-room .fixed.inset-0 {
   padding-bottom: env(safe-area-inset-bottom);
 }
