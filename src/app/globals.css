@@ -119,6 +119,14 @@ html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *).
 html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *).ring-blue-200 { --tw-ring-color: #2a4a73; }
 html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *).focus\:ring-blue-100:focus { --tw-ring-color: #1c3a5e; }
 
+/* Indigo tints pada portal (kartu Kontak halaman legal /privacy dan /terms): tanpa override ini,
+   .bg-indigo-50 tetap terang sementara .text-slate-700 dipaksa portal ke abu terang -> tidak terbaca.
+   .m-app dikecualikan karena chip/opsi /m sengaja mempertahankan tint terang (blok m-app di bawah). */
+html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *):not(.m-app, .m-app *).bg-indigo-50 { background-color: #16233f; }
+html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *):not(.m-app, .m-app *).border-indigo-200 { border-color: #2a4a73; }
+html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *):not(.m-app, .m-app *).text-indigo-700 { color: #a5b4fc; }
+html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *):not(.m-app, .m-app *).text-indigo-900 { color: #c7d2fe; }
+
 /* Amber / warning tints */
 html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *).bg-amber-50 { background-color: #2a2412; }
 html.dark :not(:is(.fightboss-scope, .virtualpet-scope, .mapadventure-scope) *).hover\:bg-amber-100:hover { background-color: #3a3118; }

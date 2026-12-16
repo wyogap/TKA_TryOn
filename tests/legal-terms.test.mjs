@@ -61,3 +61,17 @@ test('footer menauti persyaratan layanan', () => {
   assert.match(footer, /<Link href="\/terms"/);
   assert.match(footer, /Persyaratan Layanan/);
 });
+
+test('kartu Kontak halaman legal terbaca di mode gelap (override tint indigo portal)', () => {
+  const css = read('src/app/globals.css');
+  // Kartu kontak legal memakai .bg-indigo-50 + .text-slate-700; tanpa override ini,
+  // portal gelap membuat teks abu terang di atas latar indigo terang (tidak terbaca).
+  for (const utility of ['bg-indigo-50', 'border-indigo-200', 'text-indigo-700', 'text-indigo-900']) {
+    assert.ok(
+      css.includes(`):not(.m-app, .m-app *).${utility} {`),
+      `Override mode gelap portal hilang untuk .${utility}`,
+    );
+  }
+  // .m-app sengaja dikecualikan: chip/opsi /m mempertahankan tint terang (blok aturan m-app).
+  assert.match(css, /\.m-app :not\(:is\(\.fightboss-scope, \.virtualpet-scope, \.mapadventure-scope\) \*\)\.bg-indigo-50 \{ background-color: #eef2ff/);
+});
