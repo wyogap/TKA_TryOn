@@ -64,14 +64,14 @@ export default function GamificationQuizModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-0 backdrop-blur-sm sm:p-5">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1rem))] backdrop-blur-sm sm:items-center sm:p-5">
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="vp-modal m-0 flex h-dvh max-h-dvh w-full max-w-3xl flex-col overflow-hidden rounded-none bg-white text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100 sm:h-auto sm:max-h-[90dvh] sm:rounded-3xl"
+        className="vp-modal m-0 flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl rounded-b-none bg-white text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100 sm:max-h-[90dvh] sm:rounded-3xl"
       >
-        <div className="shrink-0 border-b border-slate-200 px-5 pt-[max(1rem,env(safe-area-inset-top))] pb-4 dark:border-slate-800 sm:px-7 sm:pt-4">
+        <div className="shrink-0 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-7">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">
