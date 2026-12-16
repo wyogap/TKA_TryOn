@@ -64,7 +64,7 @@ export default function GamificationQuizModal({
   });
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-white p-0 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1rem))] backdrop-blur-sm dark:bg-slate-900 sm:items-center sm:bg-black/50 sm:p-5 sm:dark:bg-black/50">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 pt-[max(2.5rem,calc(env(safe-area-inset-top)+1rem))] backdrop-blur-sm sm:items-center sm:p-5">
       <section
         role="dialog"
         aria-modal="true"
