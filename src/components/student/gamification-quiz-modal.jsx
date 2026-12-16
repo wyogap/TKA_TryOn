@@ -72,13 +72,13 @@ export default function GamificationQuizModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 p-0 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:items-center sm:p-5"
+      className="fixed inset-0 z-[60] flex items-end justify-center border-b-4 border-red-500 bg-black/50 p-0 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:items-center sm:p-5"
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="vp-panel vp-modal m-0 flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl rounded-b-none bg-white text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100 sm:rounded-3xl"
+        className="vp-modal m-0 flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-3xl rounded-b-none border-b-4 border-blue-500 bg-white text-slate-900 shadow-2xl dark:bg-slate-900 dark:text-slate-100 sm:rounded-3xl"
       >
         <div className="shrink-0 border-b border-slate-200 px-5 py-4 dark:border-slate-800 sm:px-7">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -206,7 +206,7 @@ export default function GamificationQuizModal({
         )}
         </div>
 
-        <div className="shrink-0 space-y-2.5 border-t border-slate-200 bg-white px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-7">
+        <div className="shrink-0 space-y-2.5 border-t border-b-4 border-slate-200 border-b-emerald-500 bg-white px-5 pt-3 pb-6 dark:border-slate-800 dark:border-b-emerald-500 dark:bg-slate-900 sm:px-7">
           {(question?.type === "PGK_KATEGORI" || question?.type === "PGK_MA" || tools.length > 0) && (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
