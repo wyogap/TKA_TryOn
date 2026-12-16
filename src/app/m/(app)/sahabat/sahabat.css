@@ -19,3 +19,16 @@
 .m-pet-room nav[aria-label="Breadcrumb"] {
   display: none;
 }
+
+/* Pastikan halaman utama, popup, dan toast VirtualPet tidak tertutup bilah navigasi Android. */
+.m-pet-room {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.m-pet-room .fixed.inset-0 {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.m-pet-room .fixed[class*="bottom-"] {
+  bottom: calc(env(safe-area-inset-bottom) + 16px) !important;
+}
