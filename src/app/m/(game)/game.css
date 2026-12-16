@@ -28,3 +28,7 @@
 .m-game .fixed.inset-0 {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+.m-game .fixed[class*="bottom-"] {
+  bottom: calc(env(safe-area-inset-bottom) + 16px) !important;
+}
