@@ -113,7 +113,7 @@ function Modal({
         if (closeOnBackdrop && event.target === event.currentTarget)
           onClose?.();
       }}
-      className="fixed inset-0 z-50 m-0! flex items-end justify-center bg-slate-950/70 backdrop-blur-sm sm:items-center sm:p-5"
+      className="fixed inset-0 z-50 m-0! flex items-end justify-center bg-slate-950/70 pt-[env(safe-area-inset-top)] backdrop-blur-sm sm:items-center sm:p-5"
     >
       <section
         ref={box}
