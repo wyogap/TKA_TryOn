@@ -124,7 +124,7 @@ function buildSubjectSections({ subjects = [], attempts = [], competency = [] })
       const ordered = section.attempts
         .slice()
         .sort((a, b) => attemptTime(a) - attemptTime(b));
-      const tryout = ordered.filter((a) => normalizeKey(a.attempt_type) === "tryout").slice(-5);
+      const tryout = ordered.filter((a) => ["tryout", "assessment"].includes(normalizeKey(a.attempt_type))).slice(-5);
       const exam = ordered
         .filter((a) => ["exercise", "practice", "assignment"].includes(normalizeKey(a.attempt_type)))
         .slice(-5);
@@ -162,18 +162,18 @@ function SubjectSection({ section, index, onPractice, starting }) {
   return (
     <section
       aria-labelledby={`subject-title-${index}`}
-      className="mt-8 border-t border-slate-200 pt-6 sm:mt-6 sm:rounded-2xl sm:border sm:bg-white sm:p-6 sm:shadow-sm"
+      className="mt-8 border-t border-slate-200 pt-6 dark:border-slate-800 sm:mt-6 sm:rounded-2xl sm:border sm:bg-white sm:p-6 sm:shadow-sm sm:dark:bg-slate-900"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:text-blue-400">
             Mata pelajaran {index + 1}
           </p>
-          <h2 id={`subject-title-${index}`} className="mt-2 text-2xl font-black tracking-tight text-slate-950">
+          <h2 id={`subject-title-${index}`} className="mt-2 text-2xl font-black tracking-tight text-slate-950 dark:text-slate-100">
             {section.title}
           </h2>
         </div>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           {section.attempts.length} sesi tersimpan · {section.competency.length} topik terukur
         </p>
       </div>

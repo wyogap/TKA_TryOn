@@ -223,8 +223,8 @@ export function attemptHref(attempt) {
 
 function typeBucket(attempt) {
   const type = normalizeKey(attempt?.attempt_type);
-  if (type === "tryout") return "tryout";
-  if (["exercise", "practice", "assignment", "assessment"].includes(type)) return "exam";
+  if (["tryout", "assessment"].includes(type)) return "tryout";
+  if (["exercise", "practice", "assignment"].includes(type)) return "exam";
   return null;
 }
 
