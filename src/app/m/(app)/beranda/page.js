@@ -101,9 +101,8 @@ function AssessmentCta() {
       aria-label="Penilaian Awal"
       className="rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-sky-50 p-4 dark:border-indigo-800 dark:from-indigo-950 dark:to-sky-950"
     >
-      <p className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">🧭 Penilaian Awal</p>
-      <p className="mt-1 text-base font-extrabold text-slate-900 dark:text-slate-100">
-        Ukur kemampuanmu saat ini agar system bisa membantu proses belajar kamu jadi lebih efektif.
+      <p className="text-sm font-normal text-slate-900 dark:text-slate-100">
+        Ukur kemampuanmu saat ini agar proses belajar kamu jadi lebih efektif.
       </p>
       <Link
         href="/m/asesmen"

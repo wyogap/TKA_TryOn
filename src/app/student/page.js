@@ -524,11 +524,8 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
             className="mb-8 flex flex-col gap-4 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 via-white to-sky-50 p-6 shadow-sm dark:border-indigo-800 dark:from-indigo-950 dark:via-slate-900 dark:to-sky-950 sm:flex-row sm:items-center sm:justify-between"
           >
             <div>
-              <span className="inline-flex rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200">
-                Penilaian Awal
-              </span>
-              <h2 className="mt-2 text-lg font-extrabold text-slate-950 dark:text-slate-100">
-                Ukur kemampuanmu saat ini agar system bisa membantu proses belajar kamu jadi lebih efektif.
+              <h2 className="text-base font-normal text-slate-950 dark:text-slate-100">
+                Ukur kemampuanmu saat ini agar proses belajar kamu jadi lebih efektif.
               </h2>
             </div>
             <Link
