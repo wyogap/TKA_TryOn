@@ -136,6 +136,8 @@ function load(path) {
     if (name === '@/lib/material-content.mjs') return materialContent;
     if (name === '@/lib/admin/material-math.mjs') return materialMath;
     if (name.includes('BossFightQuestions')) return load('src/components/student/fightboss/BossFightQuestions.jsx');
+    if (name === '@/components/student/gamification-quiz-modal') return load('src/components/student/gamification-quiz-modal.jsx');
+    if (name === '@/lib/use-back-navigation-lock') return { useBackNavigationLock: () => {} };
     if (name === '@/lib/student/bossfight-client') return { categoryOptions: items => items[0].category_label.split('/').map(s => s.trim()) };
     if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_target, key) => key }) };
     if (name.startsWith('@/') || name.startsWith('./')) return {};
@@ -167,19 +169,19 @@ test('mounted local mode: answers and navigation never hit the network; finish s
     assert.deepEqual([...document.querySelectorAll('[aria-pressed] .material-content')].map(node => node.textContent), ['Satu', 'Dua']);
     await click(document.querySelector('[aria-pressed]'));
     assert.deepEqual(calls, [], 'answering must not dispatch any server action');
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.deepEqual(calls, [], 'navigation must stay client-side');
     assert.match(document.body.textContent, /Soal 2\/3/);
     assert.match(document.body.textContent, /Soal q2/);
     const stored = JSON.parse(dom.window.sessionStorage.getItem(DRAFT));
     assert.deepEqual(stored.answers.q1, { option_codes: ['A'] });
     assert.equal(stored.cursor, 1);
-    // Lanjut ke soal 3 lalu finish tanpa melengkapi: ditahan lokal dengan notifikasi, tanpa request.
+    // Lanjut ke soal 3 lalu finish tanpa melengkapi: ditahan lokal dengan toast modal, tanpa request.
     await click(document.querySelectorAll('[aria-pressed]')[1]); // q2 = B
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     await click(finishBtn());
     assert.deepEqual(calls, []);
-    assert.match(notices.at(-1), /Lengkapi jawaban soal 3/);
+    assert.match(document.body.textContent, /Lengkapi jawaban soal 3/);
     assert.match(document.body.textContent, /Soal 3\/3/);
     await click(document.querySelector('[aria-pressed]')); // q3 = A
     await click(finishBtn());
@@ -211,8 +213,8 @@ test('mounted local mode resumes cursor and drafts after refresh; locked server 
     dom.window.sessionStorage.setItem(DRAFT, JSON.stringify({ answers: { q1: { option_codes: ['B'] }, q2: { option_codes: ['A'] } }, cursor: 2 }));
     await act(async () => { root.render(h(VirtualpetQuiz, { key: 'resume', session: localSession(), busy: false, error: '', onFinish: async payload => { calls.push(payload); return null; }, onNotify: () => {} })); await pause(5); });
     assert.match(document.body.textContent, /Soal 3\/3/, 'cursor resumes from storage');
-    await click(document.querySelector('[aria-label="Sebelumnya"]'));
-    await click(document.querySelector('[aria-label="Sebelumnya"]'));
+    await click(document.querySelector('[aria-label="Sebelum"]'));
+    await click(document.querySelector('[aria-label="Sebelum"]'));
     assert.match(document.body.textContent, /Soal 1\/3/);
     assert.equal(document.querySelectorAll('[aria-pressed]')[1].getAttribute('aria-pressed'), 'true', 'stored draft restored after navigation');
     // Slot terkunci server (future-proof): draft lokal lama tidak menimpa record server.

@@ -27,6 +27,9 @@ function load(path) {
     if (name === '@/lib/student/mapadventure-client') return client;
     if (name.includes('useQuiz')) return load('src/components/student/mapadventure/' + name.slice(2) + '.js');
     if (name.includes('BossFightQuestions')) return load('src/components/student/fightboss/BossFightQuestions.jsx');
+    if (name === '@/components/student/gamification-quiz-modal') return load('src/components/student/gamification-quiz-modal.jsx');
+    if (name === '@/components/student/gamification-review-modal') return load('src/components/student/gamification-review-modal.jsx');
+    if (name === '@/lib/use-back-navigation-lock') return { useBackNavigationLock: () => {} };
     if (name === '@/lib/student/bossfight-client') return { categoryOptions: items => items[0].category_label.split('/').map(s => s.trim()) };
     if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_target, key) => key }) };
     if (name === '@/components/learning-material') return { __esModule: true, default: ({ value }) => h('div', { className: 'material-content' }, value) };
@@ -60,7 +63,9 @@ test('actual mounted Quiz/choices: all types suppress instructions, no retry but
   try {
     for (const type of ['PG_TUNGGAL', 'PGK_MA', 'PGK_KATEGORI']) {
       await render(fixture('practice', type));
-      assert.doesNotMatch(document.body.textContent, /Pilih satu|Jawaban disimpan otomatis|Coba simpan draft lagi|Terisi:|Dipilih:/);
+      // Modal gamifikasi bersama menampilkan instruction soal ("Pilih satu...") dan counter
+      // footer (Terisi:/Dipilih:) sebagai konteks; yang tidak boleh muncul: pesan status internal lama.
+      assert.doesNotMatch(document.body.textContent, /Jawaban disimpan otomatis|Coba simpan draft lagi/);
       assert.equal(document.querySelector('[role="progressbar"]'), null);
       assert.ok(document.querySelector(type === 'PGK_KATEGORI' ? 'input[type="radio"]' : '[aria-pressed]'));
     }
@@ -74,13 +79,13 @@ test('actual mounted Quiz/choices: all types suppress instructions, no retry but
     await act(async () => { release(); await pause(5); });
     assert.match(document.body.textContent, /belum tersimpan/);
     const unload = new window.Event('beforeunload', { cancelable: true }); window.dispatchEvent(unload); assert.ok(unload.defaultPrevented);
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.equal(calls.filter(([a]) => a === 'next').length, 0);
     mode = 'stale';
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.equal(calls.filter(([a]) => a === 'next').length, 0, 'old reconciliation must not release draft');
     mode = 'success';
-    await click(document.querySelector('[aria-label="Berikutnya"]'));
+    await click(document.querySelector('[aria-label="Lanjut"]'));
     assert.deepEqual(server, { option_codes: ['B'] });
     assert.equal(calls.at(-1)[0], 'next');
     assert.doesNotMatch(document.body.textContent, /belum tersimpan|Coba simpan/);
