@@ -244,7 +244,7 @@ export default function StudentAssessmentPage() {
               onClick={handleStart}
               className="mt-5 w-full rounded-xl bg-blue-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              {starting ? "Menyiapkan Penilaian Awal..." : "Mulai Penilaian Awal"}
+              {starting ? "Menyiapkan Penilaian Awal..." : "Mulai Penilaian"}
             </button>
           </section>
         </div>
