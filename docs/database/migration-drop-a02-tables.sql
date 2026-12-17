@@ -171,6 +171,7 @@ BEGIN
     'score', coalesce(v_attempt.score, 0),
     'total_questions', v_attempt.total_questions,
     'correct_answers', coalesce(v_attempt.correct_answers, 0),
+    'started_at', v_attempt.started_at,
     'submitted_at', v_attempt.submitted_at,
     'mode', coalesce(v_context->>'mode', 'legacy'),
     'config_snapshot', v_context->'config_snapshot',
