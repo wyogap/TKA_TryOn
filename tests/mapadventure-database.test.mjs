@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -31,31 +32,31 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     INSERT INTO profiles(id,education_level) VALUES('${uid}','sd'),('${other}','sd');
     INSERT INTO subjects(subject_code,name,education_level_id) VALUES('mat-sd','Matematika','sd'),('mat-smp','Matematika','smp'),('ipa-sd','IPA','sd');
   `);
-  await db.exec(await sql('migration-create-subject-topics.sql'));
+  await execConsolidatedSql(db);
   // Account fields required by shared submit counter contract.
   await db.exec("ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_subscribed boolean DEFAULT false; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tryout_counter integer DEFAULT 0; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS gamification_counter integer DEFAULT 0;");
-  await db.exec(await sql('migration-gamification-foundation.sql'));
-  const stage1 = await sql('migration-stage-1.sql');
+  await execConsolidatedSql(db);
+  const stage1 = await sql('02-functions.sql');
   await db.exec(stage1.slice(stage1.indexOf('CREATE OR REPLACE FUNCTION private.exam_answer_payload_is_valid'), stage1.indexOf('REVOKE ALL ON FUNCTION private.exam_answer_payload_is_valid')));
-  await db.exec(await sql('migration-category-answer-case-insensitive.sql'));
+  await execConsolidatedSql(db);
   // Real settings reader; disable auto recalc in game-only fixtures.
-  await db.exec(await readFile(new URL('../docs/database/migration-create-settings-table.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../docs/database/migration-auto-calc-competency.sql', import.meta.url), 'utf8'));
+  await db.exec(readConsolidatedSql());
+  await db.exec(readConsolidatedSql());
   await db.exec("UPDATE public.settings SET value='0'");
 
-  await db.exec(await sql('migration-gamification-common.sql'));
-  await db.exec(await sql('migration-virtualpet.sql'));
-  await db.exec(await sql('migration-create-map-adventure-logs.sql'));
-  await db.exec(await sql('migration-add-map-adventure-logs-stars.sql'));
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
   // Reproduce the deployed subject-wide active index absent from the old fixture.
   await db.exec(`CREATE UNIQUE INDEX uq_exam_attempts_active_user_grade_subject
     ON public.exam_attempts(user_id,grade,subject_name)
     WHERE attempt_status='IN_PROGRESS'`);
-  const migration = await sql('migration-mapadventure.sql');
-  const timingMigration = await sql('migration-mapadventure-stage-timing.sql');
+  const migration = await sql('02-functions.sql');
+  const timingMigration = await sql('02-functions.sql');
   await db.exec(migration); await db.exec(migration);
   await db.exec(timingMigration); await db.exec(timingMigration);
-  await db.exec(await sql('migration_generic_exam_attempt.sql'));
+  await execConsolidatedSql(db);
   await t.test('legacy subject uniqueness excludes only MapAdventure and survives migration rerun', async () => {
     const index = (await db.query(`SELECT pg_get_indexdef('public.uq_exam_attempts_active_user_grade_subject'::regclass) ddl`)).rows[0].ddl;
     assert.match(index, /MAPADVENTURE/);
@@ -1004,15 +1005,15 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
       CREATE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
       INSERT INTO schools VALUES('${other}','active');
       UPDATE profiles SET school_id='${other}',is_managed=true WHERE id='${uid}';`);
-    const onboarding=await sql('migration-stage-4-school-onboarding.sql');
+    const onboarding=await sql('02-functions.sql');
     for(const name of ['school_actor','school_require']) {
       const begin=onboarding.indexOf(`CREATE OR REPLACE FUNCTION private.${name}(`);
       await db.exec(onboarding.slice(begin,onboarding.indexOf('END $$;',begin)+7));
     }
-    await install('migration-create-competency-tables.sql');
-    await install('migration-initialize-student-competency.sql');
-    await install('migration-recalc-competency.sql');
-    await install('migration-mapadventure-local-answers.sql');
+    await install('01-schema.sql');
+    await install('02-functions.sql');
+    await install('02-functions.sql');
+    await install('02-functions.sql');
     await db.exec("UPDATE settings SET value='1' WHERE name='AUTO_CALC_COMPETENCY'");
     const s=await start(nodeId,'practice');
     const payload={attempt_id:s.attempt_id,answers:s.questions.map(q=>({question_id:q.id,answer_payload:good(q)}))};
@@ -1020,7 +1021,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     await assert.rejects(rpc('submit',payload),e=>e.code==='42501' && /School access denied/.test(e.message));
     await db.exec('RESET ROLE');
     assert.equal((await rows('SELECT attempt_status FROM exam_attempts WHERE id=$1',[s.attempt_id]))[0].attempt_status,'IN_PROGRESS');
-    await install('migration-managed-submit-competency.sql'); await install('migration-managed-submit-competency.sql');
+    await install('02-functions.sql'); await install('02-functions.sql');
     await db.exec('SET ROLE authenticated');
     await db.exec('SAVEPOINT acl');
     await assert.rejects(db.query('SELECT private.generate_school_competency($1,$2)',[other,'mat-sd']),/permission denied/);
@@ -1054,7 +1055,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   await t.test('local-answers upgrade projects frozen questions, merges batch submit with server authority, and is repeatable',async()=>{
     await db.exec('BEGIN'); isolated=true;
     const upgrade=async()=>{
-      const local=await sql('migration-mapadventure-local-answers.sql');
+      const local=await sql('02-functions.sql');
       await db.exec(local.replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
     };
     await upgrade(); await upgrade();
@@ -1164,7 +1165,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   });
   await t.test('50:50 is server-authoritative, deterministic per type, and consumed only at submit',async()=>{
     await db.exec('BEGIN'); isolated=true;
-    const upgrade=await sql('migration-mapadventure-local-answers.sql');
+    const upgrade=await sql('02-functions.sql');
     await db.exec(upgrade.replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
     await db.query('UPDATE map_adventure_tools SET fiftyfifty=5,clue=5,freezetime=5 WHERE user_id=$1',[uid]);
     // PG_TUNGGAL dengan 4 opsi dan kunci B: 50% dari total 4 opsi = 2 pilihan salah tereliminasi.
@@ -1262,7 +1263,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     assert.ok(Number((await rows("SELECT count(*) n FROM gamification_log WHERE activity LIKE '%di pulau %'"))[0].n)>0);
     const xpBefore=(await rows('SELECT xp_score FROM profiles WHERE id=$1',[uid]))[0].xp_score;
 
-    await db.exec(await sql('migration-mapadventure-reset.sql'));
+    await execConsolidatedSql(db);
 
     for(const table of ['private.mapadventure_sessions','private.mapadventure_reads','public.map_adventure_topics','public.map_adventure_themes','public.map_adventure_tools','public.map_adventure_status','public.map_adventure_logs'])
       assert.equal(await count(table),0,table);
@@ -1279,7 +1280,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     // Shared profile XP is deliberately untouched by the feature reset.
     assert.equal((await rows('SELECT xp_score FROM profiles WHERE id=$1',[uid]))[0].xp_score,xpBefore);
     // The reset is repeatable: it drops the guard first, so a second run must not fail on missing triggers.
-    await db.exec(await sql('migration-mapadventure-reset.sql'));
+    await execConsolidatedSql(db);
     assert.equal(Number((await rows(`SELECT count(*) n FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace s ON s.oid=c.relnamespace WHERE t.tgname='mapadventure_guard' AND s.nspname='public'`))[0].n),0);
 
     // Fresh install: canonical migration recreates catalog progress, zero balances and reinstalls the guards.

@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -37,16 +38,16 @@ test('Common gamification RPCs: get_gamification_questions and submit_gamificati
 
   // Account fields required by shared submit counter contract.
   await db.exec("ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_subscribed boolean DEFAULT false; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tryout_counter integer DEFAULT 0; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS gamification_counter integer DEFAULT 0;");
-  await db.exec(await sql('migration-gamification-foundation.sql'));
-  const stage1 = await sql('migration-stage-1.sql');
+  await execConsolidatedSql(db);
+  const stage1 = await sql('02-functions.sql');
   await db.exec(stage1.slice(stage1.indexOf('CREATE OR REPLACE FUNCTION private.exam_answer_payload_is_valid'), stage1.indexOf('REVOKE ALL ON FUNCTION private.exam_answer_payload_is_valid')));
-  await db.exec(await sql('migration-category-answer-case-insensitive.sql'));
+  await execConsolidatedSql(db);
   // Real settings reader; disable auto recalc in game-only fixtures.
-  await db.exec(await readFile(new URL('../docs/database/migration-create-settings-table.sql', import.meta.url), 'utf8'));
-  await db.exec(await readFile(new URL('../docs/database/migration-auto-calc-competency.sql', import.meta.url), 'utf8'));
+  await db.exec(readConsolidatedSql());
+  await db.exec(readConsolidatedSql());
   await db.exec("UPDATE public.settings SET value='0'");
 
-  const common = await sql('migration-gamification-common.sql');
+  const common = await sql('02-functions.sql');
   await db.exec(common);
   await db.exec(common); // Idempotent redeploy
 

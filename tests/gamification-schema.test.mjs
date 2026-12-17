@@ -1,8 +1,9 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const sql = readFileSync(new URL('../docs/database/migration-gamification-foundation.sql', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const sql = readConsolidatedSql().replace(/\r\n/g, '\n');
 const tables = ['user_settings', 'subject_themes', 'virtual_pets', 'virtual_pet_items', 'gamification_log', 'gamification_leagues', 'gamification_league_members', 'gamification_tips', 'map_adventure_topics', 'map_adventure_themes', 'map_adventure_status', 'map_adventure_tools'];
 
 test('twelve requested tables have generated UUID primary keys and RLS', () => {

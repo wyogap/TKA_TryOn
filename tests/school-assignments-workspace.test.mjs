@@ -1,7 +1,8 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const sql = readFileSync(new URL('../docs/database/migration-school-assignments.sql', import.meta.url), 'utf8');
+const sql = readConsolidatedSql();
 const ui = readFileSync(new URL('../src/app/school/assignments/page.js', import.meta.url), 'utf8');
 test('assignment workspace uses canonical tables and count mapping', () => {
  assert.doesNotMatch(sql, /(?:FROM|JOIN|INTO|UPDATE) public\.school_assignment/);

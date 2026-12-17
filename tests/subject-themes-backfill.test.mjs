@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -8,7 +9,7 @@ test("subject themes backfill supports multiple themes, preserves existing data 
   const { PGlite } = await import(pathToFileURL(modulePath).href);
   const db = new PGlite();
   t.after(() => db.close());
-  const migration = await readFile(new URL("../docs/database/migration-backfill-subject-themes.sql", import.meta.url), "utf8");
+  const migration = readConsolidatedSql();
   await db.exec(`
     CREATE TABLE subject_themes (
       topic_uid uuid PRIMARY KEY DEFAULT gen_random_uuid(),

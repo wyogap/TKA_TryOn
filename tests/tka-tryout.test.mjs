@@ -1,8 +1,9 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const sql = await readFile(new URL('../docs/database/migration-start-tka-tryout.sql', import.meta.url), 'utf8');
-const generic = await readFile(new URL('../docs/database/migration_generic_exam_attempt.sql', import.meta.url), 'utf8');
+const sql = readConsolidatedSql();
+const generic = readConsolidatedSql();
 const frontend = await readFile(new URL('../src/app/student/tryout/page.js', import.meta.url), 'utf8');
 
 test('nullable classification is independent of legacy element/material', () => {

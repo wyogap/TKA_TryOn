@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -73,14 +74,14 @@ test("batas 50 sheets dipertahankan", () => {
   assert.throws(() => readSpreadsheet(XLSX.write(book, { type: "buffer", bookType: "xlsx" })), /50 sheet/);
 });
 test("migrasi memperluas entrypoint lama, status aman dan private ACL", () => {
-  const sql = fs.readFileSync(new URL("../docs/database/migration-stage-8-workbook-v81.sql", import.meta.url), "utf8");
+  const sql = readConsolidatedSql();
   assert.match(sql, /public\.save_question_import_batch\(jsonb\)/);
   assert.match(sql, /REVOKE ALL ON FUNCTION private\.save_v81_import_batch\(jsonb\) FROM PUBLIC,anon,authenticated/);
   assert.match(sql, /pg_advisory_xact_lock/); assert.match(sql, /FOR UPDATE/);
-  // Draft historis stage-8 memakai ejaan lama; migration-rename-needs-revision.sql
+  // Draft historis stage-8 memakai ejaan lama; 02-functions.sql
   // mendefinisikan ulang fungsi ini dengan ejaan baku REVISION_NEEDED.
   assert.match(sql, /'NEEDS_REVISION' ELSE 'PENDING_REVIEW'/);
-  const renamed = fs.readFileSync(new URL("../docs/database/migration-rename-needs-revision.sql", import.meta.url), "utf8");
+  const renamed = readConsolidatedSql();
   assert.match(renamed, /'REVISION_NEEDED' ELSE 'PENDING_REVIEW'/);
   assert.match(sql, /Hak penggunaan belum diverifikasi/);
   assert.match(sql, /rekonstruksi wajib direvisi/);
