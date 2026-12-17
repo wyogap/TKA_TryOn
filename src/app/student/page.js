@@ -102,13 +102,13 @@ export function SubscriptionPlans() {
   return (
     <div className="grid gap-6 md:grid-cols-2">
       {plans.map((plan) => (
-        <article key={plan.name} className={`border p-6 sm:p-8 ${plan.tone === "blue" ? "rounded-xl border-slate-300 bg-white" : "rounded-xl border-slate-300 bg-slate-900 text-white"}`}>
-          <p className={`text-sm font-bold ${plan.tone === "blue" ? "text-blue-700" : "text-blue-200"}`}>{plan.name}</p>
+        <article key={plan.name} className={`border p-6 sm:p-8 ${plan.tone === "blue" ? "rounded-xl border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" : "rounded-xl border-slate-300 bg-slate-900 text-white dark:border-slate-700"}`}>
+          <p className={`text-sm font-bold ${plan.tone === "blue" ? "text-blue-700 dark:text-blue-400" : "text-blue-200"}`}>{plan.name}</p>
           <div className="mt-4 flex flex-wrap items-baseline gap-2">
             <span className="text-4xl font-black">{plan.price}</span>
-            <span className={`text-sm ${plan.tone === "blue" ? "text-slate-500" : "text-slate-300"}`}>{plan.suffix}</span>
+            <span className={`text-sm ${plan.tone === "blue" ? "text-slate-500 dark:text-slate-400" : "text-slate-300"}`}>{plan.suffix}</span>
           </div>
-          <ul className={`mt-7 space-y-3 text-sm ${plan.tone === "blue" ? "text-slate-600" : "text-slate-200"}`}>
+          <ul className={`mt-7 space-y-3 text-sm ${plan.tone === "blue" ? "text-slate-600 dark:text-slate-300" : "text-slate-200"}`}>
             {plan.features.map((feature) => <li key={feature} className="flex gap-3"><span className="font-bold text-blue-400" aria-hidden="true">✓</span><span>{feature}</span></li>)}
           </ul>
           <button
