@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -24,9 +25,7 @@ test("dashboard /student menampilkan paket langganan tanpa redirect berputar", a
 });
 
 test("skor PGK_KATEGORI membandingkan kategori tanpa peka kapitalisasi", async () => {
-  const migration = await read(
-    "docs/database/migration-category-answer-case-insensitive.sql"
-  );
+  const migration = readConsolidatedSql();
 
   assert.match(
     migration,

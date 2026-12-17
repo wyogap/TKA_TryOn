@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -88,7 +89,7 @@ test("operator menampilkan jenjang sebagai informasi seperti email tanpa menguba
 });
 
 test("RPC operator tidak lagi menyentuh kolom email profiles", async () => {
-  const sql = await read("docs/database/migration-school-profile-operator.sql");
+  const sql = readConsolidatedSql();
   assert.doesNotMatch(sql, /p_email/);
   assert.doesNotMatch(sql, /email = coalesce\(v_email, email\)/);
   // Email operator dan kandidat dibaca dari auth.users.
@@ -97,7 +98,7 @@ test("RPC operator tidak lagi menyentuh kolom email profiles", async () => {
 });
 
 test("migrasi sekolah/operator mendefinisikan empat RPC terotorisasi", async () => {
-  const sql = await read("docs/database/migration-school-profile-operator.sql");
+  const sql = readConsolidatedSql();
   for (const name of [
     "public.get_school_profile(p_school_id uuid DEFAULT NULL)",
     "public.update_school_profile(",

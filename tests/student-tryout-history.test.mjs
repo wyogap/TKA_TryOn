@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -17,7 +18,7 @@ test('hasil siswa memakai RPC hasil tunggal dan tidak lagi memakai nama riwayat 
 });
 
 test('history migration renames actual signature without replacing implementation or ACL', async () => {
-  const sql = await read('docs/database/migration-rename-student-exam-history-to-tryout.sql');
+  const sql = readConsolidatedSql();
   assert.match(sql, /ALTER FUNCTION public\.get_student_exam_history\(integer, timestamptz\)\s+RENAME TO get_student_tryout_history;/);
   assert.match(sql, /Both student history RPC names exist/);
   assert.match(sql, /Student history RPC \(integer, timestamptz\) is missing/);
@@ -39,12 +40,12 @@ test('results: user_id valid menyembunyikan picker dan menampilkan nama siswa di
 //   assert.match(source, /normalizeKey\(value\) === "virtualpet"/);
 //   assert.match(source, /\.filter\(\(attempt\) => !isVirtualpet\(attempt\.subject_name\)\)/);
 //   assert.match(source, /\.filter\(\(row\) => !isVirtualpet\(row\.subject\)\)/);
-//   const sql = await read('docs/database/migration-get-student-results.sql');
+//   const sql = readConsolidatedSql();
 //   assert.match(sql, /coalesce\(lower\(btrim\(e\.gamification_app\)\), ''\) <> 'virtualpet'/);
 // });
 
 test('get_student_results membandingkan v_actor_type dengan literal lowercase', async () => {
-  const sql = await read('docs/database/migration-get-student-results.sql');
+  const sql = readConsolidatedSql();
   // v_actor_type berasal dari lower(btrim(...)), jadi semua pembandingnya harus lowercase.
   assert.match(sql, /v_actor_type IN \('school', 'admin'\)/);
   assert.match(sql, /v_actor_type = 'admin'/);
@@ -57,7 +58,7 @@ test('SQL suite dan runner memakai RPC riwayat tryout serta urutan rename', asyn
   assert.match(sql, /public\.get_student_tryout_history\(/);
   assert.doesNotMatch(sql, /get_student_exam_history/);
   const source = await read('scripts/migrate-addendum-foundation.cjs');
-  const migration = source.indexOf("read('docs/database/migration-rename-student-exam-history-to-tryout.sql')");
+  const migration = source.indexOf("readConsolidatedSql()");
   assert.ok(migration >= 0);
   assert.ok(migration < source.indexOf(`.query(read('tests/database/addendum-foundation.sql'))`));
 });

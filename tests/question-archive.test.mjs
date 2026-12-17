@@ -1,8 +1,9 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const read = p => readFile(new URL(`../${p}`, import.meta.url), 'utf8');
-const sql = await read('docs/database/migration-stage-10-question-archive.sql');
+const sql = readConsolidatedSql();
 const ui = await read('src/components/admin/questions-workspace.js');
 
 test('arsip memakai identitas terverifikasi, permission khusus dan optimistic concurrency', () => {

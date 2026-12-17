@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -69,7 +70,7 @@ test("redirect tidak menampilkan konten terproteksi terlebih dahulu", async () =
 });
 
 test("kolom profiles.email dihapus dan email hanya dari auth.users", async () => {
-  const sql = await read("docs/database/migration-drop-profiles-email.sql");
+  const sql = readConsolidatedSql();
   assert.match(sql, /DROP INDEX IF EXISTS public\.profiles_email_unique/);
   assert.match(sql, /ALTER TABLE public\.profiles\s*\n?\s*DROP COLUMN IF EXISTS email/);
   assert.match(sql, /NOTIFY pgrst, 'reload schema'/);
@@ -77,21 +78,21 @@ test("kolom profiles.email dihapus dan email hanya dari auth.users", async () =>
 
   // Fungsi-fungsi yang pernah memakai profiles.email harus sudah bebas darinya.
   for (const path of [
-    "docs/database/migration-school-student-management.sql",
-    "docs/database/migration-school-profile-operator.sql",
-    "docs/database/migration-student-profile-update.sql",
+    "docs/database/02-functions.sql",
+    "docs/database/02-functions.sql",
+    "docs/database/02-functions.sql",
   ]) {
     const fnSql = await read(path);
     assert.doesNotMatch(fnSql, /\bp\.email\b|\bs\.email\b|\bv_profile\.email\b|\bv_student\.email\b|\bo\.email\b/, path);
   }
   // update_student_profile tidak lagi menerima p_email.
-  const studentSql = await read("docs/database/migration-student-profile-update.sql");
+  const studentSql = readConsolidatedSql();
   assert.match(studentSql, /DROP FUNCTION IF EXISTS public\.update_student_profile\(text, text, text, text, text, text, text\)/);
   assert.doesNotMatch(studentSql, /p_email/);
 });
 
 test("migrasi storage avatars berdiri sendiri dan dibungkus SET LOCAL ROLE (hindari must be owner)", async () => {
-  const sql = await read("docs/database/migration-storage-avatars-bucket.sql");
+  const sql = readConsolidatedSql();
   const roleAt = sql.indexOf("SET LOCAL ROLE supabase_storage_admin;");
   const bucketAt = sql.indexOf("INSERT INTO storage.buckets");
   const alterAt = sql.indexOf("ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;");
@@ -105,13 +106,13 @@ test("migrasi storage avatars berdiri sendiri dan dibungkus SET LOCAL ROLE (hind
   assert.match(sql, /NOTIFY pgrst, 'reload schema'/);
   assert.match(sql, /BEGIN;[\s\S]*COMMIT;/);
 
-  // migration-student-profile-update.sql tidak lagi menyentuh storage.
-  const rpcSql = await read("docs/database/migration-student-profile-update.sql");
+  // 02-functions.sql tidak lagi menyentuh storage.
+  const rpcSql = readConsolidatedSql();
   assert.doesNotMatch(rpcSql, /storage\.buckets|storage\.objects|supabase_storage_admin/);
 });
 
 test("migrasi profil membuat RPC hitung kelengkapan", async () => {
-  const sql = await read("docs/database/migration-student-profile-update.sql");
+  const sql = readConsolidatedSql();
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.update_student_profile\(/);
   assert.match(sql, /SECURITY DEFINER/);
   assert.match(sql, /SET search_path = pg_catalog/);
@@ -125,7 +126,7 @@ test("migrasi profil membuat RPC hitung kelengkapan", async () => {
 });
 
 test("migrasi counter profiles menambah tryout_counter dan gamification_counter secara idempoten", async () => {
-  const sql = await read("docs/database/migration-gamification-foundation.sql");
+  const sql = readConsolidatedSql();
   assert.match(sql, /BEGIN;[\s\S]*COMMIT;/);
   assert.match(sql, /ALTER TABLE public\.profiles/);
   assert.match(sql, /ADD COLUMN IF NOT EXISTS tryout_counter int NOT NULL DEFAULT 0/);

@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ if (!engine && existsSync(cached)) engine = cached;
 if (!engine) throw new Error('PGlite wajib tersedia; set ADMIN_MASTER_PGLITE_MODULE ke modul lokal.');
 const { PGlite } = await import(engine.startsWith('file:') ? engine : pathToFileURL(engine).href);
 const read = name => readFileSync(new URL(`../docs/database/${name}`, import.meta.url), 'utf8');
-const migration = read('migration-admin-settings-topics-security.sql');
+const migration = readConsolidatedSql();
 const denied = error => error.code === '42501';
 
 // Contract for a future client upgrade (the current client is NOT changed here):
@@ -55,14 +56,14 @@ test('PGlite: actual rich-text security migration and master RPC', async t => {
     CREATE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql STABLE AS $$
       SELECT coalesce(current_setting('test.admin',true),'false')='true' $$;
     GRANT USAGE ON SCHEMA public,auth TO authenticated,anon;`);
-  await db.exec(read('migration-create-settings-table.sql'));
-  await db.exec(read('migration-create-subject-topics.sql'));
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
   // Legacy rows must not be rewritten just by deploying/redeploying the guard.
   await db.exec(`ALTER TABLE subject_topics ADD COLUMN learning_material text;
     INSERT INTO subject_topics(subject_code,theme,topic,learning_material)
     VALUES ('MTK','Legacy','Untouched','<p style="color:red">legacy</p>');`);
   await db.exec(migration);
-  await db.exec(read('migration-admin-master-data.sql'));
+  await execConsolidatedSql(db);
   const sanitize = async input => (await db.query('SELECT private.sanitize_learning_material($1) value', [input])).rows[0].value;
   const save = async (id, data) => (await db.query("SELECT public.admin_master_save('subject_topics',$1,$2) value", [id, data])).rows[0].value;
   const check = async (input, expected) => {

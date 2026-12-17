@@ -1,11 +1,12 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
-const upgrade = read('../docs/database/migration-school-assignments-update.sql');
-const install = read('../docs/database/migration-school-assignments.sql');
-const base = read('../docs/database/migration-create-assignments-tryouts.sql');
+const upgrade = readConsolidatedSql();
+const install = readConsolidatedSql();
+const base = readConsolidatedSql();
 const ui = read('../src/app/school/assignments/page.js');
 let engine = process.env.ASSIGNMENTS_PGLITE_MODULE;
 if (!engine) { try { engine = import.meta.resolve('@electric-sql/pglite'); } catch {} }

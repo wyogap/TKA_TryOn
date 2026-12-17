@@ -1,8 +1,9 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-const sql=read('docs/database/migration-start-student-exercise.sql');
+const sql=readConsolidatedSql();
 test('exercise selection validates actor, education, count and snapshots atomically',()=>{
  for(const text of ['auth.uid()',"p_question_count NOT BETWEEN 1 AND 100",'pg_advisory_xact_lock','t.subject_code=p_subject_code','c.user_id=u',"IN('NA','KURANG','CUKUP')",'q.theme=r.theme AND q.topic=r.topic','NOT(q.id=ANY(selected))','LIMIT 1','ORDER BY version_number DESC,id DESC','GET DIAGNOSTICS actual=ROW_COUNT','total_questions=actual',"IF actual=0 THEN RAISE EXCEPTION"]) assert.ok(sql.includes(text),text);
  assert.doesNotMatch(sql,/q\.(element|material|difficulty)/);
@@ -39,7 +40,7 @@ test('exercise save and submit retain structure checks without deadline; generic
  // save memiliki dua pemeriksaan (WHERE + IF status), submit satu pemeriksaan WHERE.
  assert.equal((save.match(/attempt_type (?:IN|NOT IN)\('EXERCISE','ASSIGNMENT'\)/g)||[]).length,3);
  assert.doesNotMatch(sql,/CREATE OR REPLACE FUNCTION public\.(submit_exam_attempt|save_exam_answer|resume_exam_attempt)|exercise_legacy/);
- const generic=read('docs/database/migration_generic_exam_attempt.sql');
+ const generic=readConsolidatedSql();
  for(const name of ['resume_exam_attempt','save_exam_answer','submit_exam_attempt']) assert.ok(generic.includes('public.'+name),name);
  assert.doesNotMatch(generic,/exercise_legacy/);
 });
@@ -54,14 +55,14 @@ test('first start, subsequent subjects, double click guards and untimed CBT are 
  assert.ok(cbt.includes('!attemptId || untimed'));
 });
 test('subjects.is_mandatory migration adds non-null boolean default true',()=>{
- const sql=read('docs/database/migration-subjects-is-mandatory.sql');
+ const sql=readConsolidatedSql();
  assert.match(sql,/ADD COLUMN IF NOT EXISTS is_mandatory boolean NOT NULL DEFAULT true/);
  assert.match(sql,/COMMENT ON COLUMN public\.subjects\.is_mandatory/);
  assert.match(sql,/NOTIFY pgrst, 'reload schema'/);
  assert.match(sql,/BEGIN;[\s\S]*COMMIT;/);
 });
 test('start_student_exercise gains p_theme and p_topic with latest published selection',()=>{
- const sql=read('docs/database/migration-start-student-exercise.sql');
+ const sql=readConsolidatedSql();
  assert.match(sql,/public\.start_student_exercise\(\s*p_subject_code text,\s*p_question_count integer DEFAULT 20,\s*p_theme text DEFAULT NULL,\s*p_topic text DEFAULT NULL/);
  assert.match(sql,/DROP FUNCTION IF EXISTS public\.start_student_exercise\(text, integer\)/);
  assert.match(sql,/v_topic IS NOT NULL AND v_theme IS NULL/);

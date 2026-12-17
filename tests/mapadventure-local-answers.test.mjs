@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -239,7 +240,7 @@ test('untimed nodes never time out or lock: clock, draft, and submit guards stay
 
 test('actual node inventory and SQL session constraint exhaustively identify the only timed stage', () => {
   assert.deepEqual(client.STAGES.map(stage => stage.id), ['material', 'practice', 'sidequest', 'mysterychest', 'gatekeeper']);
-  const sql = read('docs/database/migration-mapadventure.sql');
+  const sql = readConsolidatedSql();
   assert.match(sql, /CHECK\(stage IN\('practice','sidequest','gatekeeper'\)\)/);
   assert.match(sql, /IF s\.stage<>'sidequest' THEN/);
   for (const stage of client.STAGES.map(item => item.id)) {

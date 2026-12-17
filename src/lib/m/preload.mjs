@@ -18,6 +18,10 @@ export function setPreload(key, value) {
   store.set(key, { value, at: Date.now() });
 }
 
+export function isPreloadPending(key) {
+  return pending.has(key);
+}
+
 /** Nilai cache bila masih segar; null bila belum ada atau sudah kedaluwarsa. */
 export function getPreload(key, maxAgeMs = DEFAULT_MAX_AGE_MS) {
   const entry = store.get(key);

@@ -1,9 +1,10 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
-const sql = await read("docs/database/migration-initialize-student-competency.sql");
+const sql = readConsolidatedSql();
 const initializer = sql.slice(sql.indexOf("CREATE OR REPLACE FUNCTION private.initialize_student_competency"));
 
 test("jenjang NULL/kosong/spasi dilewati sebelum pemilihan mapel dan generator", () => {
@@ -30,10 +31,10 @@ test("kedua jalur membuat profil di database, bukan memanggil generator dari bro
   }
   const school = await read("src/app/school/page.js");
   assert.match(school, /supabase\.rpc\("create_school_student"/);
-  const rpc = await read("docs/database/migration-school-student-management.sql");
+  const rpc = readConsolidatedSql();
   assert.match(rpc, /INSERT INTO auth\.users[\s\S]*INSERT INTO public\.profiles/);
   assert.match(rpc, /ON CONFLICT \(id\) DO UPDATE/);
-  assert.match(await read("docs/database/migration-stage-5-addendum-foundation.sql"), /FUNCTION private\.handle_new_user\(\)[\s\S]*INSERT INTO public\.profiles/);
+  assert.match(readConsolidatedSql(), /FUNCTION private\.handle_new_user\(\)[\s\S]*INSERT INTO public\.profiles/);
 });
 
 test("trigger hanya saat insert siswa dan memanggil generator privat per kode subject unik", () => {
@@ -59,7 +60,7 @@ test("RPC tetap self/admin; helper tidak diberikan kepada klien", () => {
 });
 
 test("inti generator identik dengan implementasi lama, transaksi dan advisory lock dipertahankan", async () => {
-  const old = await read("docs/database/migration-create-competency-tables.sql");
+  const old = readConsolidatedSql();
   const body = input => {
     const text = input.replace(/\r\n/g, "\n");
     return text.slice(text.indexOf("  PERFORM pg_advisory_xact_lock("), text.indexOf("\nEND;\n$$;", text.indexOf("  PERFORM pg_advisory_xact_lock(")));

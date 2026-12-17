@@ -1,10 +1,11 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../src/app/school/assignments/page.js');
 const dialog = read('../src/components/school/assignment-student-dialog.js');
-const sql = read('../docs/database/migration-school-assignments-update.sql');
+const sql = readConsolidatedSql();
 
 test('recipient table contains only assigned students, independent of search', () => {
   assert.match(page, /data\.students\s*\.filter\(\(s\) => s.assigned\)\s*\.map/);

@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -41,11 +42,11 @@ test('subject start RPCs execute safely with the legacy unique subject index', {
     INSERT INTO question_versions(question_id,version_status,version_number,question_text) SELECT id,'PUBLISHED',1,'snapshot' FROM questions;
     SELECT set_config('request.jwt.claim.sub','${user}',false);
   `);
-  const helper = await read('migration-subject-session-conflict.sql');
+  const helper = readConsolidatedSql();
   await db.exec(helper);
-  await db.exec(await read('migration-start-tka-tryout.sql'));
-  await db.exec(await read('migration-start-student-exercise.sql'));
-  await db.exec(await read('migration_generic_exam_attempt.sql'));
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
   const call = async (sql, params = []) => (await db.query(sql, params)).rows[0].result;
   const start = (code = 'A') => call('SELECT public.start_tka_tryout($1) result', [code]);
   const exercise = () => call("SELECT public.start_student_exercise('mat-sd',2) result");

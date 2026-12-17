@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -11,7 +12,7 @@ test("dashboard sekolah membaca kompetensi dari RPC school_competency", async ()
   assert.doesNotMatch(page, /setTopics|const \[topics/);
   assert.match(page, /const \[competency, setCompetency\] = useState\(\[\]\)/);
 
-  const sql = await read("docs/database/migration-get-school-competency.sql");
+  const sql = readConsolidatedSql();
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.get_school_competency\(\)/);
   assert.match(sql, /FROM public\.school_competency c/);
   assert.match(sql, /WHERE c\.school_id = v_school/);
@@ -48,7 +49,7 @@ test("tab mapel justified dan baris topik memakai gaya halaman hasil siswa", asy
 });
 
 test("recalc_student_competency generate saat kosong dan update incremental saat sudah ada", async () => {
-  const sql = await read("docs/database/migration-recalc-competency.sql");
+  const sql = readConsolidatedSql();
   const fn = sql.slice(
     sql.indexOf("CREATE OR REPLACE FUNCTION public.recalc_student_competency"),
     sql.indexOf("CREATE OR REPLACE FUNCTION public.recalc_school_competency")
@@ -63,10 +64,10 @@ test("recalc_student_competency generate saat kosong dan update incremental saat
   assert.match(fn, /public\.generate_student_competency\(p_user_uid, v_subject\)/);
   // 2. incremental: tambah answered & correct, hitung skor & level
   assert.match(fn, /no_of_questions = student_competency\.no_of_questions \+ EXCLUDED\.no_of_questions/);
-  // Kolom sudah diganti namanya menjadi correct_answers (migration-rename-correct-anwers.sql);
+  // Kolom sudah diganti namanya menjadi correct_answers (02-functions.sql);
   // body di bawah adalah definisi historis sebelum rename, jadi ejaan lama tetap diuji di sana.
   assert.match(fn, /correct_anwers = student_competency\.correct_anwers \+ EXCLUDED\.correct_anwers/);
-  const renamed = await read("docs/database/migration-rename-correct-anwers.sql");
+  const renamed = readConsolidatedSql();
   const renamedStart = renamed.indexOf("CREATE OR REPLACE FUNCTION public.recalc_student_competency");
   const renamedEnd = renamed.indexOf("-- 4. public.get_student_results");
   const renamedFn = renamed.slice(renamedStart, renamedEnd);
@@ -81,7 +82,7 @@ test("recalc_student_competency generate saat kosong dan update incremental saat
 });
 
 test("recalc_school_competency generate saat kosong dan rata-rata ulang skor siswa", async () => {
-  const sql = await read("docs/database/migration-recalc-competency.sql");
+  const sql = readConsolidatedSql();
   const fn = sql.slice(
     sql.indexOf("CREATE OR REPLACE FUNCTION public.recalc_school_competency")
   );
@@ -102,7 +103,7 @@ test("recalc_school_competency generate saat kosong dan rata-rata ulang skor sis
 });
 
 test("recalc competency memakai transaksi, ACL ketat, dan reload schema", async () => {
-  const sql = await read("docs/database/migration-recalc-competency.sql");
+  const sql = readConsolidatedSql();
   assert.match(sql, /^BEGIN;/m);
   assert.match(sql, /^COMMIT;/m);
   for (const name of ["recalc_student_competency(uuid, uuid)", "recalc_school_competency(uuid, uuid)"]) {
@@ -113,7 +114,7 @@ test("recalc competency memakai transaksi, ACL ketat, dan reload schema", async 
 });
 
 test("setting AUTO_CALC_COMPETENCY dibaca lewat RPC get_setting", async () => {
-  const sql = await read("docs/database/migration-auto-calc-competency.sql");
+  const sql = readConsolidatedSql();
   assert.match(sql, /'AUTO_CALC_COMPETENCY'/);
   assert.match(sql, /'BOOL'/);
   assert.match(sql, /WHERE NOT EXISTS/);

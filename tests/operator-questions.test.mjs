@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +24,7 @@ test('Bank Soal memuat izin moderasi dan publikasi serta mengirim versi eksplisi
 });
 
 test('workflow server mewajibkan izin, versi terbaru, telaah dan persetujuan terpisah',async()=>{
- const sql=await read('docs/database/migration-stage-7-operator-questions.sql');
+ const sql=readConsolidatedSql();
  for(const marker of ['email_confirmed_at IS NOT NULL','a.is_active','FOR UPDATE',"action='REVIEW'","action='APPROVE'",'version_number>v.version_number',"v.version_status<>'APPROVED'",'question_workflow_audit','REVOKE ALL']) assert.ok(sql.includes(marker),marker);
  assert.match(sql,/IF q.question_status<>'PUBLISHED'/);
  assert.match(sql,/private.has_admin_permission\(''bank_soal.import''\)/);

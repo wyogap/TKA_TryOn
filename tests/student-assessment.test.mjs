@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -196,8 +197,8 @@ test('disposable PostgreSQL: get_student_assessment_subjects & start_student_ass
     CREATE FUNCTION public.resume_tka_tryout(uuid) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
   `);
 
-  await db.exec(read('docs/database/migration-student-assessment.sql'));
-  await db.exec(read('docs/database/migration_generic_exam_attempt.sql'));
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
 
   const studentId = '11111111-1111-1111-1111-111111111111';
   await db.query(`INSERT INTO public.profiles(id, education_level) VALUES($1, 'sd')`, [studentId]);

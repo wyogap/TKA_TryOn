@@ -1,3 +1,4 @@
+import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -78,8 +79,8 @@ test("countdown UI and warning states require explicit timed classification", ()
 });
 
 test("TKA start/resume loader returns persisted attempt_type; exercise helper covers practice paths", () => {
-  const sql = read("docs/database/migration-start-tka-tryout.sql");
-  const generic = read("docs/database/migration_generic_exam_attempt.sql");
+  const sql = readConsolidatedSql();
+  const generic = readConsolidatedSql();
   const loader = sql.split("CREATE OR REPLACE FUNCTION public.resume_tka_tryout")[1].split("END $$;")[0];
   assert.match(loader, /'attempt_type',a\.attempt_type/);
   // Dispatcher generik mendelegasi ke fungsi spesifik publik, tanpa rename.
@@ -93,7 +94,7 @@ test("TKA start/resume loader returns persisted attempt_type; exercise helper co
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.resume_tka_tryout\(p_attempt_id uuid\)/);
   assert.match(sql, /tka_code IS NOT NULL AND attempt_type='TRYOUT'/);
   assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.resume_tka_tryout\(uuid\) TO authenticated/);
-  const exercise = read("docs/database/migration-start-student-exercise.sql");
+  const exercise = readConsolidatedSql();
   assert.match(exercise, /'attempt_type',a\.attempt_type/);
   assert.match(exercise, /attempt_type IN\('EXERCISE','ASSIGNMENT'\)/);
 });

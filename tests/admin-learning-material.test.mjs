@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -73,7 +74,7 @@ test('exports and legacy reexport preserve the independent master-field helpers'
 });
 
 test('client and SQL math command vocabularies stay identical without executing database', () => {
-  const sqlCommands = read('migration-admin-settings-topics-security.sql').match(/commands constant text := '([^']+)'/)[1];
+  const sqlCommands = readConsolidatedSql().match(/commands constant text := '([^']+)'/)[1];
   assert.equal(sqlCommands, MATH_COMMANDS);
   assert.ok(sqlCommands.split('|').includes('textasciicircum'));
 });
@@ -91,9 +92,9 @@ test('PGlite: exact SQL URL/escaping/tokenizer parity and stored image roundtrip
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA private; CREATE SCHEMA auth;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT '00000000-0000-0000-0000-000000000001'::uuid $$;
     CREATE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$;`);
-  await db.exec(read('migration-create-settings-table.sql'));
-  await db.exec(read('migration-create-subject-topics.sql'));
-  await db.exec(read('migration-admin-settings-topics-security.sql'));
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
   const sql = async (fn, input) => (await db.query(`SELECT private.${fn}($1) value`, [input])).rows[0].value;
   const check = async (input, expected) => {
     const client = sanitizeLearningMaterial(input);

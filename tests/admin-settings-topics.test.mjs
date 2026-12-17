@@ -1,3 +1,4 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -91,12 +92,12 @@ test('PGlite: actual SQL CRUD, authorization, data types, pagination, retained t
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
     CREATE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce(current_setting('test.admin',true),'false')='true' $$;
     GRANT USAGE ON SCHEMA public,auth TO authenticated,anon;`);
-  await db.exec(read('docs/database/migration-create-settings-table.sql'));
-  await db.exec(read('docs/database/migration-create-subject-topics.sql'));
-  await db.exec(read('docs/database/migration-admin-settings-topics-security.sql'));
-  await db.exec(read('docs/database/migration-admin-master-data.sql'));
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
   // Repeatability, no live DB and no extra app dependency.
-  await db.exec(read('docs/database/migration-admin-settings-topics-security.sql'));
+  await execConsolidatedSql(db);
   const call=async(table,id,data)=>(await db.query('SELECT public.admin_master_save($1,$2,$3) result',[table,id,data])).rows[0].result;
   const denied=e=>e.code==='42501';
   await db.exec('SET ROLE authenticated');

@@ -1,10 +1,11 @@
+import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { normalizeBankPayload, normalizeBankSearch, BANK_STATUSES } from '../src/lib/admin/question-bank.mjs';
 const read = p => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
-const sql = read('docs/database/migration-admin-question-bank.sql');
+const sql = readConsolidatedSql();
 const valid = () => ({subject_code:'mat',subject_name:'forged',education_level_id:'sd',grade:6,theme:'Bilangan',topic:'Pecahan',difficulty:'SUSAH',question_type:'PG_TUNGGAL',question_status:'DRAFT',question_text:'Soal',estimate_minutes:2,options:[{option_text:'A',is_correct:true},{option_text:'B'}]});
 test('server normalizes legacy difficulty and sanitizes all rich answer fields', () => {
  const p=valid(); p.options[0].option_text='<p>A</p><script>alert(1)</script>'; p.options[0].explanation='<img src="x" onerror="alert(1)">';
