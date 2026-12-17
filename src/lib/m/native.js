@@ -5,6 +5,15 @@ const ExamSecure = registerPlugin("ExamSecure");
 
 export const isNative = () => Capacitor.isNativePlatform();
 
+/** Buka URL di browser sistem pada aplikasi native (mis. untuk unduh PDF). */
+export function openExternalUrl(url) {
+  if (typeof window === "undefined" || !url) return;
+  const opened = window.open(url, "_system");
+  if (!opened) {
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+}
+
 /** FLAG_SECURE: blok screenshot & rekam layar (hanya Android native). */
 export async function setExamSecure(enabled) {
   if (!isNative()) return;
