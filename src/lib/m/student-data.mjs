@@ -55,14 +55,32 @@ function rowsFor(entry, competency) {
   return competency.filter((row) => keys.has(normalizeKey(row.subject)));
 }
 
+function flattenCompetency(competency) {
+  const list = Array.isArray(competency) ? competency : [];
+  return list.flatMap((entry) => {
+    if (Array.isArray(entry?.details)) {
+      return entry.details.map((d) => ({
+        ...d,
+        subject: entry.subject,
+        subject_label: entry.subject_label,
+        overall_score: entry.overall_score,
+      }));
+    }
+    return [entry];
+  });
+}
+
 /** Satu kotak skor per mata pelajaran untuk Beranda. */
 export function buildSubjectScores({ subjects = [], competency = [] } = {}) {
-  const rows = Array.isArray(competency) ? competency : [];
+  const rows = flattenCompetency(competency);
   return subjectEntries(subjects, rows)
     .map((entry) => {
       const own = rowsFor(entry, rows);
-      const raw = calculateSummaryScore({ competency: own });
-      const score = raw === null ? null : Math.round(raw);
+      const hasOverall = own.length > 0 && own[0]?.overall_score !== undefined;
+      const raw = hasOverall
+        ? (own[0].overall_score === null ? null : Number(own[0].overall_score))
+        : calculateSummaryScore({ competency: own });
+      const score = raw === null || !Number.isFinite(raw) ? null : Math.round(raw);
       return { code: entry.code, name: entry.name, score, level: levelFromScore(score), topics: own.length };
     })
     .sort((a, b) => String(a.name).localeCompare(String(b.name), "id"));
@@ -70,14 +88,15 @@ export function buildSubjectScores({ subjects = [], competency = [] } = {}) {
 
 /** Kumpulkan baris kompetensi per level (KURANG/NA) berlabel "Tema - Topik", tanpa duplikat. */
 function topicsByLevel({ subjects = [], competency = [], subjectCode = null, level }) {
+  const flat = flattenCompetency(competency);
   const names = new Map();
-  for (const entry of subjectEntries(subjects, competency)) {
+  for (const entry of subjectEntries(subjects, flat)) {
     names.set(normalizeKey(entry.code), entry.name);
     names.set(normalizeKey(entry.name), entry.name);
   }
   const seen = new Set();
   const items = [];
-  for (const row of Array.isArray(competency) ? competency : []) {
+  for (const row of flat) {
     if (String(row.competency_level || "").toUpperCase() !== level) continue;
     if (subjectCode && normalizeKey(row.subject) !== normalizeKey(subjectCode)) continue;
     const key = JSON.stringify([row.subject, row.theme, row.topic]);

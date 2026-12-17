@@ -245,6 +245,7 @@ test('BossFight local-answers migration: refill, batch finish, idempotent replay
     CREATE TABLE public.gamification_tips(id uuid DEFAULT gen_random_uuid(),application text,message text,is_active boolean);
     CREATE TABLE public.gamification_log(id uuid DEFAULT gen_random_uuid(),user_id uuid,activity text,xp_score integer);
     CREATE TABLE public.questions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),subject_code text,education_level_id text,question_status text,question_type text);
+    CREATE TABLE public.user_states(user_id uuid,"group" varchar(50) NOT NULL DEFAULT 'SYSTEM',name varchar(50) NOT NULL,value varchar(255));
     CREATE TABLE public.question_versions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),question_id uuid,version_status text,version_number integer,estimate_minutes numeric,question_text text,instruction text,stimulus_id uuid);
     CREATE TABLE public.question_stimuli(id uuid,title text,content_text text,file_url text,media_description text);
     CREATE TABLE public.question_options(question_version_id uuid,option_code text,option_text text,option_order integer,is_correct boolean);

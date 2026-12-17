@@ -36,7 +36,8 @@ test('disposable PostgreSQL: actual four submit RPCs and transactional counters'
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
     CREATE TABLE profiles(id uuid PRIMARY KEY, is_subscribed boolean, account_type text, tryout_counter integer, gamification_counter integer, school_id uuid);
     CREATE TABLE exam_attempts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,attempt_type text,attempt_status text DEFAULT 'IN_PROGRESS',started_at timestamptz DEFAULT clock_timestamp(),duration_minutes integer DEFAULT 60,education_level text DEFAULT 'SD',total_questions integer DEFAULT 0,correct_answers integer,score numeric,submitted_at timestamptz);
-    CREATE TABLE questions(id uuid PRIMARY KEY,question_type text,question_status text,education_level_id text);
+    CREATE TABLE questions(id uuid PRIMARY KEY,question_type text,question_status text,education_level_id text,subject_code text);
+    CREATE TABLE user_states(user_id uuid,"group" varchar(50) DEFAULT 'SYSTEM',name varchar(50),value varchar(255));
     CREATE TABLE question_versions(id uuid PRIMARY KEY,question_id uuid,version_status text,version_number integer);
     CREATE TABLE exam_attempt_questions(attempt_id uuid,question_id uuid,question_version_id uuid,question_order integer,UNIQUE(attempt_id,question_id));
     CREATE TABLE exam_attempt_answers(attempt_id uuid,question_id uuid,answer_payload jsonb,answered_at timestamptz,is_timeout boolean,UNIQUE(attempt_id,question_id));
@@ -131,7 +132,10 @@ test('disposable PostgreSQL: actual four submit RPCs and transactional counters'
           assert.equal((await db.query('SELECT attempt_status FROM exam_attempts WHERE id=$1', [attempt])).rows[0].attempt_status, 'IN_PROGRESS');
           const result = (await submit()).rows[0].result;
           assert.equal(result.status, 'SUBMITTED');
-          assert.deepEqual(Object.keys(result).sort(), ['attempt_id','total_questions','correct_answers','incorrect_or_unanswered','score','status','submitted_after_deadline'].sort());
+          // Kontrak respons submit: plus subject & overall_score (user_states COMPETENCY, boleh null).
+          assert.deepEqual(Object.keys(result).sort(), ['attempt_id','total_questions','correct_answers','incorrect_or_unanswered','score','status','submitted_after_deadline','subject','overall_score'].sort());
+          assert.equal(result.subject, null, 'fixture soal tanpa subject_code menghasilkan subject null');
+          assert.equal(result.overall_score, null);
           const expected = { tryout_counter: initial, gamification_counter: initial };
           expected[game ? 'gamification_counter' : 'tryout_counter'] = subscribed === false ? (initial ?? 0) + 1 : initial;
           assert.deepEqual(await counters(), expected);
