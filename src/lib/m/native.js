@@ -6,8 +6,18 @@ const ExamSecure = registerPlugin("ExamSecure");
 export const isNative = () => Capacitor.isNativePlatform();
 
 /** Buka URL di browser sistem pada aplikasi native (mis. untuk unduh PDF). */
-export function openExternalUrl(url) {
-  if (typeof document === "undefined" || !url) return;
+export async function openExternalUrl(url) {
+  if (!url) return;
+  if (isNative()) {
+    try {
+      const { Browser } = await import("@capacitor/browser");
+      await Browser.open({ url });
+      return;
+    } catch {
+      // Fallback jika plugin Browser belum tersedia pada build native lama.
+    }
+  }
+  if (typeof document === "undefined") return;
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.target = "_blank";

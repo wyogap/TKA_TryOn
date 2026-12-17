@@ -46,18 +46,18 @@ function SubscriptionCta() {
   return (
     <section aria-label="Berlangganan" className="space-y-2">
       <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col rounded-3xl border border-indigo-200 bg-indigo-50 p-3.5">
+        <div className="flex flex-col rounded-3xl border border-indigo-200 bg-indigo-50 p-3.5 text-slate-900 dark:border-indigo-700 dark:bg-slate-900! dark:text-slate-100!">
           <span className="text-2xl" aria-hidden="true">🎓</span>
           <p className="mt-1 text-sm font-extrabold">Berlangganan sebagai Siswa</p>
-          <p className="mt-0.5 flex-1 text-xs text-slate-600">Akses penuh latihan &amp; simulasi</p>
+          <p className="mt-0.5 flex-1 text-xs text-slate-600 dark:text-slate-300!">Akses penuh latihan &amp; simulasi</p>
           <button type="button" onClick={() => open("student")} className="mt-2 rounded-full bg-indigo-600 px-3 py-2 text-xs font-bold text-white">
             Berlangganan
           </button>
         </div>
-        <div className="flex flex-col rounded-3xl border border-teal-200 bg-teal-50 p-3.5">
+        <div className="flex flex-col rounded-3xl border border-teal-200 bg-teal-50 p-3.5 text-slate-900 dark:border-teal-700 dark:bg-slate-900! dark:text-slate-100!">
           <span className="text-2xl" aria-hidden="true">🏫</span>
           <p className="mt-1 text-sm font-extrabold">Berlangganan sebagai Sekolah</p>
-          <p className="mt-0.5 flex-1 text-xs text-slate-600">Kelola siswa &amp; tugas kelas</p>
+          <p className="mt-0.5 flex-1 text-xs text-slate-600 dark:text-slate-300!">Kelola siswa &amp; tugas kelas</p>
           <button type="button" onClick={() => open("school")} className="mt-2 rounded-full bg-teal-600 px-3 py-2 text-xs font-bold text-white">
             Ajukan Sekolah
           </button>
