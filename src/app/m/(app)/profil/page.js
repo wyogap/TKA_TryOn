@@ -56,8 +56,12 @@ export default function MobileProfile() {
 
   async function signOut() {
     setBusy(true);
-    await supabase.auth.signOut();
-    router.replace("/m/login");
+    try {
+      await supabase.auth.signOut();
+      router.replace("/m/login");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

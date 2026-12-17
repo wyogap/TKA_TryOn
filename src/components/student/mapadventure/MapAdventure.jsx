@@ -38,7 +38,7 @@ import useMapAdventure from "./useMapAdventure";
 import { useBackNavigationLock } from "@/lib/use-back-navigation-lock";
 import RecoverySettings from "./RecoverySettings";
 import { useTheme } from "@/components/theme-provider";
-import { isNative } from "@/lib/m/native";
+import { isNative, openExternalUrl } from "@/lib/m/native";
 import useQuizPersistence from "./useQuizPersistence";
 import "./mapadventure.css";
 
@@ -246,6 +246,10 @@ function MaterialReaderSession({ material, game }) {
   }, [completed, deadline, seconds]);
   async function handleDownload(href) {
     if (downloading) return;
+    if (nativeApp) {
+      openExternalUrl(href);
+      return;
+    }
     setDownloading(true);
     setDownloadError("");
     let filename = "materi-pembelajaran";
