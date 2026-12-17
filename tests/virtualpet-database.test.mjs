@@ -23,6 +23,7 @@ test('VirtualPet PostgreSQL integration: actual migrations, RPC, grading and gua
     CREATE TABLE public.subjects(subject_code text PRIMARY KEY,name text,education_level_id text,is_active boolean DEFAULT true);
     CREATE TABLE public.subject_topics(id uuid PRIMARY KEY);
     CREATE TABLE public.questions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),subject_code text,subject_name text,education_level_id text,question_status text,question_type text,difficulty text);
+    CREATE TABLE public.user_states(user_id uuid,"group" varchar(50) NOT NULL DEFAULT 'SYSTEM',name varchar(50) NOT NULL,value varchar(255));
     CREATE TABLE public.question_versions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),question_id uuid,version_status text,version_number integer,question_text text,instruction text,stimulus_id uuid);
     CREATE TABLE public.question_stimuli(id uuid,title text,content_text text,file_url text,media_description text);
     CREATE TABLE public.question_options(question_version_id uuid,option_code text,option_text text,option_order integer,is_correct boolean);

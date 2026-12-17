@@ -12,6 +12,7 @@ import { formatTime, getExamConfig, normalizeSubjects, normalizeGrade, normalize
 import { supabase } from "@/lib/supabase";
 import { QuestionNavigation, QuestionReviewList, RenderAnswer } from "@/components/student/question-review";
 import { getSubjectSessionConflict } from "@/lib/student/subject-session";
+import { saveSubjectOverallScore } from "@/lib/student/competency-session";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 
@@ -526,6 +527,7 @@ function ChallengeContent() {
 
       if (submitError) throw submitError;
 
+      saveSubjectOverallScore(data?.subject, data?.overall_score);
       setResult(data);
       setFinished(true);
       setShowConfirm(false);

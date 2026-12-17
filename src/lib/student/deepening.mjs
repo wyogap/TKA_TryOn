@@ -22,10 +22,21 @@ export async function loadDeepeningTopics(client) {
   if (authError || !auth?.user) throw new Error('Sesi akun tidak dapat diverifikasi.');
   const { data, error } = await client.rpc('get_student_competency');
   if (error) throw error;
-  const rows = (Array.isArray(data) ? data : []).map((row) => ({
-    ...row,
-    competency_level: String(row.competency_level || '').toUpperCase(),
-  }));
+  const rows = (Array.isArray(data) ? data : []).flatMap((entry) => {
+    if (Array.isArray(entry?.details)) {
+      return entry.details.map((d) => ({
+        ...d,
+        subject: entry.subject,
+        subject_label: entry.subject_label,
+        overall_score: entry.overall_score ?? null,
+        competency_level: String(d.competency_level || '').toUpperCase(),
+      }));
+    }
+    return [{
+      ...entry,
+      competency_level: String(entry?.competency_level || '').toUpperCase(),
+    }];
+  });
   // Daftar mapel diturunkan dari baris kompetensi (subject_label), tanpa RPC tambahan.
   const subjects = [];
   const seen = new Set();

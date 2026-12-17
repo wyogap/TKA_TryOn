@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { formatTime } from "@/lib/student/exam.js";
 import { getSubjectSessionConflict } from "@/lib/student/subject-session";
+import { saveSubjectOverallScore } from "@/lib/student/competency-session";
 import { useBackNavigationLock } from "@/lib/use-back-navigation-lock";
 import {
   incompleteMessage,
@@ -109,6 +110,7 @@ function ExamContent() {
       }
       const { data, error: submitError } = await supabase.rpc(rpcNames(current.attemptType).submit, { p_attempt_id: current.attemptId });
       if (submitError) throw submitError;
+      saveSubjectOverallScore(data?.subject, data?.overall_score);
       setResult(data || {});
       setPhase(reason === "locked" ? "locked" : "done");
     } catch (caught) {

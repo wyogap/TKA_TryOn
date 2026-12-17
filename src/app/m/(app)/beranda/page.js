@@ -23,6 +23,7 @@ import {
 } from "@/lib/m/student-data.mjs";
 import useCompetencyLevels from "@/components/m/use-competency-levels";
 import { openActivationWhatsApp } from "@/lib/m/activation";
+import { saveCompetencyOverallScores } from "@/lib/student/competency-session";
 import { assignmentHref, formatDue, homeAssignments } from "@/lib/m/assignments.mjs";
 import { useMobileUser } from "@/components/m/mobile-guard";
 import { Card, LevelChip, SectionTitle, Toast } from "@/components/m/ui";
@@ -360,6 +361,11 @@ export default function MobileHome() {
     () => (Array.isArray(data.weakCompetency) ? data.weakCompetency : []),
     [data.weakCompetency],
   );
+  useEffect(() => {
+    if (Array.isArray(data.weakCompetency)) {
+      saveCompetencyOverallScores(data.weakCompetency);
+    }
+  }, [data.weakCompetency]);
   const boxes = useMemo(() => buildSubjectScores({ competency }), [competency]);
   const weakList = useMemo(() => weakTopicPerSubject({ competency }), [competency]);
   const resume = useMemo(() => pickActiveAttempt(data.attempts), [data.attempts]);

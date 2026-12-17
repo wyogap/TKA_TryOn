@@ -14,6 +14,8 @@ DECLARE
   v_correct integer;
   v_score numeric(6,2);
   v_submitted_after_deadline boolean := false;
+  v_subject text;
+  v_overall_score integer;
 BEGIN
   IF u IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
 
@@ -77,6 +79,27 @@ BEGIN
     END IF;
   END IF;
 
+  SELECT q.subject_code
+    INTO v_subject
+  FROM public.exam_attempt_questions eaq
+  JOIN public.questions q ON q.id = eaq.question_id
+  WHERE eaq.attempt_id = v_attempt.id
+    AND q.subject_code IS NOT NULL
+  LIMIT 1;
+
+  IF v_subject IS NOT NULL THEN
+    SELECT CASE
+      WHEN us.value IS NULL OR btrim(us.value) = '' THEN NULL
+      ELSE us.value::integer
+    END
+      INTO v_overall_score
+    FROM public.user_states us
+    WHERE us.user_id = v_attempt.user_id
+      AND us."group" = 'COMPETENCY'
+      AND us.name = v_subject
+    LIMIT 1;
+  END IF;
+
   RETURN jsonb_build_object(
     'attempt_id', v_attempt.id,
     'total_questions', v_total,
@@ -84,7 +107,9 @@ BEGIN
     'incorrect_or_unanswered', v_total - v_correct,
     'score', v_score,
     'status', 'SUBMITTED',
-    'submitted_after_deadline', v_submitted_after_deadline
+    'submitted_after_deadline', v_submitted_after_deadline,
+    'subject', v_subject,
+    'overall_score', v_overall_score
   );
 END $$;
 
@@ -103,6 +128,8 @@ DECLARE
   v_correct integer;
   v_score numeric(6,2);
   v_submitted_after_deadline boolean := false;
+  v_subject text;
+  v_overall_score integer;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Silakan login terlebih dahulu.';
@@ -162,6 +189,27 @@ BEGIN
     END IF;
   END IF;
 
+  SELECT q.subject_code
+    INTO v_subject
+  FROM public.exam_attempt_questions eaq
+  JOIN public.questions q ON q.id = eaq.question_id
+  WHERE eaq.attempt_id = v_attempt.id
+    AND q.subject_code IS NOT NULL
+  LIMIT 1;
+
+  IF v_subject IS NOT NULL THEN
+    SELECT CASE
+      WHEN us.value IS NULL OR btrim(us.value) = '' THEN NULL
+      ELSE us.value::integer
+    END
+      INTO v_overall_score
+    FROM public.user_states us
+    WHERE us.user_id = v_attempt.user_id
+      AND us."group" = 'COMPETENCY'
+      AND us.name = v_subject
+    LIMIT 1;
+  END IF;
+
   RETURN jsonb_build_object(
     'attempt_id', v_attempt.id,
     'total_questions', v_total,
@@ -169,7 +217,9 @@ BEGIN
     'incorrect_or_unanswered', v_total - v_correct,
     'score', v_score,
     'status', 'SUBMITTED',
-    'submitted_after_deadline', v_submitted_after_deadline
+    'submitted_after_deadline', v_submitted_after_deadline,
+    'subject', v_subject,
+    'overall_score', v_overall_score
   );
 END;
 $function$;
@@ -239,6 +289,8 @@ DECLARE
   v_total integer := 0;
   v_correct integer := 0;
   v_score numeric(6,2) := 0;
+  v_subject text;
+  v_overall_score integer;
 BEGIN
   -- 1. Auth
   IF v_uid IS NULL THEN
@@ -459,6 +511,27 @@ BEGIN
     END IF;
   END IF;
 
+  SELECT q.subject_code
+    INTO v_subject
+  FROM public.exam_attempt_questions eaq
+  JOIN public.questions q ON q.id = eaq.question_id
+  WHERE eaq.attempt_id = v_attempt.id
+    AND q.subject_code IS NOT NULL
+  LIMIT 1;
+
+  IF v_subject IS NOT NULL THEN
+    SELECT CASE
+      WHEN us.value IS NULL OR btrim(us.value) = '' THEN NULL
+      ELSE us.value::integer
+    END
+      INTO v_overall_score
+    FROM public.user_states us
+    WHERE us.user_id = v_attempt.user_id
+      AND us."group" = 'COMPETENCY'
+      AND us.name = v_subject
+    LIMIT 1;
+  END IF;
+
   -- 11. Respons
   RETURN jsonb_build_object(
     'attempt_id', p_attempt_id,
@@ -467,7 +540,9 @@ BEGIN
     'incorrect_or_unanswered', v_total - v_correct,
     'score', v_score,
     'status', 'SUBMITTED',
-    'submitted_after_deadline', false
+    'submitted_after_deadline', false,
+    'subject', v_subject,
+    'overall_score', v_overall_score
   );
 END;
 $$;

@@ -30,22 +30,25 @@ export default function RouteLoadingToast() {
       const href = anchor.getAttribute("href") || "";
       if (!href.startsWith("/m")) return;
       const targetPath = href.split("?")[0].split("#")[0];
-      if (targetPath === pathname) return;
+      const currentFull = `${window.location.pathname}${window.location.search}`;
+      if (targetPath === pathname || href === currentFull) return;
 
       clearTimers();
       delayRef.current = setTimeout(() => {
         setNavigatingTo(pathname);
-        safetyRef.current = setTimeout(() => setNavigatingTo(null), 12000);
+        safetyRef.current = setTimeout(() => setNavigatingTo(null), 2500);
       }, 350);
     };
 
-    document.addEventListener("click", handleClick, true);
+    document.addEventListener("click", handleClick, false);
     return () => {
       clearTimers();
-      document.removeEventListener("click", handleClick, true);
+      document.removeEventListener("click", handleClick, false);
     };
   }, [pathname]);
 
+  // Toast otomatis hilang saat pathname berubah: navigatingTo menyimpan path ASAL
+  // sehingga perbandingan di bawah bernilai false begitu halaman tujuan aktif.
   const visible = navigatingTo !== null && navigatingTo === pathname;
   if (!visible) return null;
 
