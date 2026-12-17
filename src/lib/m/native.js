@@ -7,11 +7,15 @@ export const isNative = () => Capacitor.isNativePlatform();
 
 /** Buka URL di browser sistem pada aplikasi native (mis. untuk unduh PDF). */
 export function openExternalUrl(url) {
-  if (typeof window === "undefined" || !url) return;
-  const opened = window.open(url, "_system");
-  if (!opened) {
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
+  if (typeof document === "undefined" || !url) return;
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
 }
 
 /** FLAG_SECURE: blok screenshot & rekam layar (hanya Android native). */
