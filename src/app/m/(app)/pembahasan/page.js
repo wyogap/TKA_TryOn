@@ -121,7 +121,11 @@ function ReviewContent() {
             <p className="text-4xl font-extrabold text-indigo-600 dark:text-white">{summary.score.toFixed(0)}</p>
             <div className="text-right text-xs">
               <p><b className="text-emerald-600">{summary.counts.correct} benar</b> · <b className="text-rose-600">{summary.counts.wrong} salah</b> · <b className="text-slate-500">{summary.counts.unanswered} kosong</b></p>
-              <p className="text-slate-500">dari {summary.total} soal</p>
+              <p className="text-slate-500">
+                {formatDurationHHMM(state.review)
+                  ? `dikerjakan ${formatDurationHHMM(state.review)} menit`
+                  : `dari ${summary.total} soal`}
+              </p>
             </div>
           </div>
         </Card>
@@ -190,6 +194,16 @@ function ReviewContent() {
       )}
     </div>
   );
+}
+
+function formatDurationHHMM(review) {
+  const start = review?.started_at ? new Date(review.started_at).getTime() : NaN;
+  const end = review?.submitted_at ? new Date(review.submitted_at).getTime() : NaN;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
+  const totalMinutes = Math.floor((end - start) / 60000);
+  const hh = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const mm = String(totalMinutes % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
 }
 
 export default function MobileReviewAttempt() {

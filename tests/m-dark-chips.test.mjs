@@ -78,9 +78,11 @@ test("mode gelap mobile: header pembahasan putih, skor putih, 'kosong/dari Y soa
   assert.match(review, /text-indigo-600 dark:text-white">\s*<ChevronLeft[\s\S]*?Pembahasan/);
   // Skor besar: indigo-600 tidak diatur palet gelap portal -> utilitas dark:text-white.
   assert.match(review, /className="text-4xl font-extrabold text-indigo-600 dark:text-white">\{summary\.score\.toFixed\(0\)\}/);
-  // "X kosong" dan "dari Y soal" memakai .text-slate-500 polos, sama seperti label "Latihan Soal".
+  // "X kosong" dan baris kedua (durasi dikerjakan / "dari Y soal") memakai .text-slate-500 polos,
+  // sama seperti label "Latihan Soal".
   assert.match(review, /className="text-slate-500">\{summary\.counts\.unanswered\} kosong/);
-  assert.match(review, /className="text-slate-500">dari \{summary\.total\} soal/);
+  assert.match(review, /className="text-slate-500">\s*\{formatDurationHHMM\(state\.review\)/);
+  assert.match(review, /`dari \$\{summary\.total\} soal`/);
   assert.doesNotMatch(review, /m-count-white/);
   assert.doesNotMatch(css, /m-count-white/);
   assert.match(examQuestion, /text-indigo-700 dark:text-slate-300">Bacaan \/ stimulus/);
