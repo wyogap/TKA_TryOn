@@ -46,10 +46,10 @@ export default function RouteLoadingToast() {
       }, 350);
     };
 
-    document.addEventListener("click", handleClick, false);
+    document.addEventListener("click", handleClick, true);
     return () => {
       clearTimers();
-      document.removeEventListener("click", handleClick, false);
+      document.removeEventListener("click", handleClick, true);
     };
   }, [pathname]);
 

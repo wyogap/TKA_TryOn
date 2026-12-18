@@ -14,7 +14,7 @@ test('ThemeProvider persists one shared session theme and mirrors it onto html.d
 
 test('avatar submenu items share icons for Profil, theme, and Keluar', () => {
   const header = read('src/components/portal-header.js');
-  assert.match(header, /import \{ LogOut, Moon, Sun, UserRound \} from "lucide-react"/);
+  assert.match(header, /import \{ KeyRound, LogOut, Moon, Sun, UserRound \} from "lucide-react"/);
   assert.match(header, /<UserRound size=\{16\} aria-hidden="true" \/>/);
   assert.match(header, /<LogOut size=\{16\} aria-hidden="true" \/>/);
   assert.match(header, /<(Sun|Moon) size=\{16\} aria-hidden="true" \/>/);
