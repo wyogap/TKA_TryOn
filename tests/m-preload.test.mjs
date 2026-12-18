@@ -18,38 +18,52 @@ test("cache pre-load menyimpan, kedaluwarsa, dan membatasi nilai kosong", () => 
   assert.equal(getPreload(PRELOAD_KEYS.riwayatHistory), null);
 });
 
-test("beranda memuat kompetensi + riwayat lewat beginLoad dan prefetch rute tab sebelah", () => {
+test("beranda memuat kompetensi lewat beginLoad, riwayat tidak dipreload, prefetch rute tab sebelah", () => {
   const home = read("src/app/m/(app)/beranda/page.js");
   // "Perlu Pendalaman" kini bersumber dari RPC get_student_competency (bukan payload results).
   assert.match(home, /beginLoad\(PRELOAD_KEYS\.weakCompetency, \(\) =>\s*supabase\.rpc\("get_student_competency"\)\)/);
-  assert.match(home, /beginLoad\(PRELOAD_KEYS\.riwayatHistory, \(\) =>\s*supabase\.rpc\("get_student_history", \{ p_limit: 500 \}\)\)/);
+  // Riwayat tidak lagi dipreload dari Beranda; slotnya placeholder tanpa RPC.
+  assert.doesNotMatch(home, /beginLoad\(PRELOAD_KEYS\.riwayatHistory/);
+  assert.match(home, /Promise\.resolve\(\{ data: null \}\)/);
   assert.match(home, /router\.prefetch\("\/m\/aktivitas"\);/);
   assert.match(home, /router\.prefetch\("\/m\/riwayat"\);/);
-  // Sumber data riwayat Beranda kini sama dengan halaman Riwayat (500 terakhir), bukan tanpa batas.
+  // Sumber data riwayat kini hanya halaman Riwayat (500 terakhir), bukan tanpa batas.
   assert.doesNotMatch(home, /get_student_history", \{ p_limit: 0 \}/);
 });
 
 test("aktivitas dan riwayat memakai cache serta gabung permintaan berjalan (beban RPC tidak dobel)", async () => {
   clearPreload();
-  let calls = 0;
-  const loader = async () => {
-    calls += 1;
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    return { data: [{ attempt_id: "x" }], error: null };
+  // Simulasi browser: riwayatHistory kini ikut gerbang kesegaran sesi (REFRESH_CACHE/CACHE_TS).
+  const store = new Map();
+  globalThis.window = {
+    sessionStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => store.set(key, String(value)),
+    },
   };
-  const first = beginLoad(PRELOAD_KEYS.riwayatHistory, loader);
-  const second = await loadCached(PRELOAD_KEYS.riwayatHistory, loader);
-  assert.equal(await first, second, "permintaan kedua harus mengikuti promise yang sedang berjalan");
-  assert.equal(calls, 1, "RPC berat hanya boleh dijalankan sekali");
-  // Setelah selesai, hasil tersimpan di cache: loadCached berikutnya tidak memanggil loader.
-  const third = await loadCached(PRELOAD_KEYS.riwayatHistory, loader);
-  assert.equal(calls, 1);
-  assert.deepEqual(third.data, [{ attempt_id: "x" }]);
-  // Loader yang meledak dikembalikan sebagai { data: null, error } ala supabase.
-  clearPreload();
-  const broken = await loadCached(PRELOAD_KEYS.weakCompetency, () => Promise.reject(new Error("offline")));
-  assert.equal(broken.data, null);
-  assert.equal(broken.error.message, "offline");
+  try {
+    let calls = 0;
+    const loader = async () => {
+      calls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return { data: [{ attempt_id: "x" }], error: null };
+    };
+    const first = beginLoad(PRELOAD_KEYS.riwayatHistory, loader);
+    const second = await loadCached(PRELOAD_KEYS.riwayatHistory, loader);
+    assert.equal(await first, second, "permintaan kedua harus mengikuti promise yang sedang berjalan");
+    assert.equal(calls, 1, "RPC berat hanya boleh dijalankan sekali");
+    // Setelah selesai, hasil tersimpan di cache: loadCached berikutnya tidak memanggil loader.
+    const third = await loadCached(PRELOAD_KEYS.riwayatHistory, loader);
+    assert.equal(calls, 1);
+    assert.deepEqual(third.data, [{ attempt_id: "x" }]);
+    // Loader yang meledak dikembalikan sebagai { data: null, error } ala supabase.
+    clearPreload();
+    const broken = await loadCached(PRELOAD_KEYS.weakCompetency, () => Promise.reject(new Error("offline")));
+    assert.equal(broken.data, null);
+    assert.equal(broken.error.message, "offline");
+  } finally {
+    delete globalThis.window;
+  }
   const activity = read("src/app/m/(app)/aktivitas/page.js");
   const history = read("src/app/m/(app)/riwayat/page.js");
   assert.match(activity, /loadCached\(PRELOAD_KEYS\.weakCompetency/);

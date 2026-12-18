@@ -42,7 +42,7 @@ export function beginLoad(key, loader) {
       const result = await loader();
       if (!result?.error) {
         setPreload(key, result?.data);
-        if (key === PRELOAD_KEYS.weakCompetency) markCacheLoaded();
+        if (key === PRELOAD_KEYS.weakCompetency || key === PRELOAD_KEYS.riwayatHistory) markCacheLoaded();
       }
       return result;
     } catch (caught) {
@@ -62,7 +62,8 @@ export function beginLoad(key, loader) {
  */
 export async function loadCached(key, loader, maxAgeMs = DEFAULT_MAX_AGE_MS) {
   const cached = getPreload(key, maxAgeMs);
-  if (cached !== null && (key !== PRELOAD_KEYS.weakCompetency || shouldSkipWeakCompetencyLoad(maxAgeMs))) {
+  const isTracked = key === PRELOAD_KEYS.weakCompetency || key === PRELOAD_KEYS.riwayatHistory;
+  if (cached !== null && (!isTracked || shouldSkipWeakCompetencyLoad(maxAgeMs))) {
     return { data: cached, error: null };
   }
   const inflight = pending.get(key);
