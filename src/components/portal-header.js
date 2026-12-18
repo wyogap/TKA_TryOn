@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { KeyRound, LogOut, Moon, Sun, UserRound } from "lucide-react";
 import BrandLogo from "@/components/brand-logo";
+import ChangePasswordModal from "@/components/change-password-modal";
 import { useTheme } from "@/components/theme-provider";
 
 export default function PortalHeader({ displayName = "Siswa", signingOut = false, onSignOut, isManaged = null }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
   const darkActive = theme === "dark";
   const initials = displayName
@@ -57,6 +59,17 @@ export default function PortalHeader({ displayName = "Siswa", signingOut = false
                 <button
                   type="button"
                   onClick={() => {
+                    setPasswordOpen(true);
+                    setMenuOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <KeyRound size={16} aria-hidden="true" />
+                  Ubah Password
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
                     toggleTheme();
                     setMenuOpen(false);
                   }}
@@ -79,6 +92,7 @@ export default function PortalHeader({ displayName = "Siswa", signingOut = false
           </div>
         </nav>
       </div>
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </header>
   );
 }

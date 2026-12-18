@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { PRELOAD_KEYS, isPreloadPending } from "@/lib/m/preload.mjs";
 
 /**
  * Menampilkan toast bottom-center saat perpindahan halaman mobile (/m/*)
@@ -34,6 +35,11 @@ export default function RouteLoadingToast() {
       if (targetPath === pathname || href === currentFull) return;
 
       clearTimers();
+      if (pathname === "/m/beranda" && isPreloadPending(PRELOAD_KEYS.weakCompetency)) {
+        setNavigatingTo(pathname);
+        safetyRef.current = setTimeout(() => setNavigatingTo(null), 2500);
+        return;
+      }
       delayRef.current = setTimeout(() => {
         setNavigatingTo(pathname);
         safetyRef.current = setTimeout(() => setNavigatingTo(null), 2500);

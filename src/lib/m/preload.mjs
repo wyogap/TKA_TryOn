@@ -1,3 +1,5 @@
+import { markCacheLoaded } from "../student/competency-session.mjs";
+
 // Cache RAM kecil untuk pre-load data halaman /m dari Beranda (stale-while-revalidate).
 // In-memory saja: cukup selama sesi SPA/Capacitor hidup; halaman tujuan tetap revalidasi ke server.
 const store = new Map();
@@ -18,6 +20,10 @@ export function setPreload(key, value) {
   store.set(key, { value, at: Date.now() });
 }
 
+export function isPreloadPending(key) {
+  return pending.has(key);
+}
+
 /** Nilai cache bila masih segar; null bila belum ada atau sudah kedaluwarsa. */
 export function getPreload(key, maxAgeMs = DEFAULT_MAX_AGE_MS) {
   const entry = store.get(key);
@@ -34,7 +40,10 @@ export function beginLoad(key, loader) {
   const run = (async () => {
     try {
       const result = await loader();
-      if (!result?.error) setPreload(key, result?.data);
+      if (!result?.error) {
+        setPreload(key, result?.data);
+        if (key === PRELOAD_KEYS.weakCompetency) markCacheLoaded();
+      }
       return result;
     } catch (caught) {
       // Bentuk seperti error RPC supabase agar pemanggil tidak perlu try/catch.

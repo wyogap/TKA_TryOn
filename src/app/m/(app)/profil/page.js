@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Zap } from "lucide-react";
+import { ChevronRight, Zap } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useMobileUser } from "@/components/m/mobile-guard";
 import { useTheme } from "@/components/theme-provider";
 import { Card } from "@/components/m/ui";
 import { APP_INFO } from "@/lib/m/app-info";
 import { canEditProfile, initialsOf } from "@/lib/m/profile.mjs";
+import ChangePasswordModal from "@/components/change-password-modal";
 
 const EDUCATION = { sd: "SD / MI", smp: "SMP / MTs", sma: "SMA / MA / SMK" };
 const THEME_OPTIONS = [
@@ -47,6 +48,7 @@ export default function MobileProfile() {
   const router = useRouter();
   const { user, profile, reload } = useMobileUser();
   const [busy, setBusy] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const name = profile?.nickname || profile?.full_name || user?.email?.split("@")[0] || "Siswa";
   const xp = Number(profile?.xp_score ?? 0);
 
@@ -84,7 +86,7 @@ export default function MobileProfile() {
           </div>
         </div>
         {canEditProfile(profile) && (
-          <Link href="/m/profil/ubah" className="block rounded-full border-2 border-indigo-600 px-5 py-2.5 text-center text-sm font-bold text-indigo-600">
+          <Link href="/m/profil/ubah" className="block rounded-full border-2 border-indigo-600 px-5 py-2.5 text-center text-sm font-bold text-indigo-600 dark:border-indigo-400 dark:text-indigo-300 dark:hover:bg-indigo-950/40">
             Perbarui
           </Link>
         )}
@@ -111,6 +113,17 @@ export default function MobileProfile() {
         </div>
       </Card>
 
+      <Card>
+        <button
+          type="button"
+          onClick={() => setPasswordOpen(true)}
+          className="flex w-full items-center justify-between text-left"
+        >
+          <span className="text-sm font-bold">Ubah Password</span>
+          <ChevronRight size={18} className="text-slate-400" aria-hidden="true" />
+        </button>
+      </Card>
+
       <button
         type="button"
         disabled={busy}
@@ -119,6 +132,8 @@ export default function MobileProfile() {
       >
         {busy ? "Keluar…" : "Keluar"}
       </button>
+
+      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
 
       <p className="pb-2 text-center text-[11px] leading-5 text-slate-400">
         {APP_INFO.name} Mobile · versi {APP_INFO.version}
