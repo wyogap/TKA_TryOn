@@ -319,8 +319,12 @@ export default function MobileHome() {
           (res) => res,
           () => ({ data: [], error: null }),
         ),
+        supabase.rpc("get_most_played_gamification").then(
+          (res) => res,
+          () => ({ data: null, error: null }),
+        ),
       ];
-      const [active_, weak, history, assignments, tryouts, assessment] = await Promise.allSettled(calls);
+      const [active_, weak, history, assignments, tryouts, assessment, topGame] = await Promise.allSettled(calls);
       if (!active) return;
       const value = (settled) => (settled.status === "fulfilled" && !settled.value.error ? settled.value.data : null);
       const failed = [active_, weak, history].some((settled) => settled.status === "rejected" || settled.value?.error);
@@ -336,6 +340,7 @@ export default function MobileHome() {
         now: Date.now(),
         tryouts: Array.isArray(value(tryouts)?.rows) ? value(tryouts).rows : [],
         assessmentSubjects: Array.isArray(value(assessment)) ? value(assessment) : [],
+        topGamification: value(topGame),
       });
       if (needsRetry) scheduleRetry();
     }
@@ -424,6 +429,40 @@ export default function MobileHome() {
           )}
           <ActivityStrip attempts={data.history} />
           <PetStatusCard />
+          {(() => {
+            const app = String(data.topGamification?.gamification_app || "").toUpperCase();
+            const meta =
+              app === "BOSSFIGHT"
+                ? {
+                    href: "/m/boss",
+                    title: "👹 Boss Fight",
+                    text: "Learn. Battle. Level up.",
+                    className: "from-[#f97316] via-[#dc2626] to-[#581c87] shadow-lg shadow-rose-950/25",
+                  }
+                : app === "MAPADVENTURE"
+                  ? {
+                      href: "/m/peta",
+                      title: "🗺️ Petualangan Peta",
+                      text: "Jelajahi pulau materi.",
+                      className: "from-[#2563eb] via-[#3b4cca] to-[#5b21b6] shadow-lg shadow-indigo-900/20",
+                    }
+                  : null;
+            if (!meta) return null;
+            return (
+              <Link
+                href={meta.href}
+                className={`flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-br p-4 text-white ${meta.className}`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-extrabold">{meta.title}</p>
+                  <p className="text-xs text-white/90">{meta.text}</p>
+                </div>
+                <span className="shrink-0 rounded-full bg-white/20 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm">
+                  Main Lagi
+                </span>
+              </Link>
+            );
+          })()}
           <WeakTopicsCta items={weakList} />
           <SubjectScores boxes={boxes} />
           <AssignmentSection items={data.assignments} now={data.now} />
