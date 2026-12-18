@@ -312,7 +312,7 @@ export default function MobileHome() {
           }
           return beginLoad(PRELOAD_KEYS.weakCompetency, () => supabase.rpc("get_student_competency"));
         })(),
-        beginLoad(PRELOAD_KEYS.riwayatHistory, () => supabase.rpc("get_student_history", { p_limit: 500 })),
+        Promise.resolve({ data: null }),
         managed ? supabase.rpc("get_student_assignments") : Promise.resolve({ data: null }),
         managed ? supabase.rpc("get_mstudent_actions", { p_kind: "SCHEDULED_TRYOUT", p_page: 1 }) : Promise.resolve({ data: null }),
         supabase.rpc("get_student_assessment_subjects").then(
