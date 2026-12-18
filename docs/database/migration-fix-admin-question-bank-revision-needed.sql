@@ -1,13 +1,5 @@
--- Requires existing operator questions, question archive and gamification foundation migrations.
 BEGIN;
-SET LOCAL lock_timeout='5s';
-CREATE TABLE IF NOT EXISTS public.admin_question_bank_audit (
- id uuid PRIMARY KEY DEFAULT gen_random_uuid(), question_id uuid NOT NULL REFERENCES public.questions(id),
- version_id uuid NOT NULL REFERENCES public.question_versions(id), actor_id uuid NOT NULL REFERENCES auth.users(id),
- before_metadata jsonb NOT NULL, after_metadata jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp()
-);
-ALTER TABLE public.admin_question_bank_audit ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.admin_question_bank_audit FROM PUBLIC,anon,authenticated;
+
 CREATE OR REPLACE FUNCTION public.admin_question_bank(p_action text,p_payload jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog SET lock_timeout='5s' AS $$
 DECLARE locked_question public.questions%ROWTYPE; subject public.subjects%ROWTYPE; latest uuid; current_version_status text; next_stimulus_id uuid; create_new_version boolean; result jsonb; p jsonb; rev_payload jsonb; typ text; target text; saved_version_id uuid; rows jsonb; total bigint; offst integer;
@@ -49,7 +41,7 @@ BEGIN
   IF typ='PG_KOMPLEKS' THEN typ:='PGK_MA'; END IF;
   target:=nullif(btrim(p_payload->'filters'->>'question_status'),'');
   IF typ IS NOT NULL AND typ NOT IN('PG_TUNGGAL','PGK_MA','PGK_KATEGORI') THEN RAISE EXCEPTION 'Jenis soal tidak valid.'; END IF;
-  IF target IS NOT NULL AND target NOT IN('DRAFT','PENDING_REVIEW','NEEDS_REVISION','APPROVED','PUBLISHED') THEN RAISE EXCEPTION 'Status tidak valid.'; END IF;
+  IF target IS NOT NULL AND target NOT IN('DRAFT','PENDING_REVIEW','REVISION_NEEDED','APPROVED','PUBLISHED') THEN RAISE EXCEPTION 'Status tidak valid.'; END IF;
   offst:=greatest(0,coalesce((p_payload->>'offset')::integer,0));
   WITH candidates AS MATERIALIZED (
    SELECT bank_question.id,bank_question.question_code,bank_version.id version_id
@@ -87,7 +79,7 @@ BEGIN
  END IF;
  IF p_action<>'save' OR NOT private.has_admin_permission('bank_soal.edit') THEN RAISE EXCEPTION 'Izin edit tidak mencukupi.' USING ERRCODE='42501'; END IF;
  p:=p_payload->'payload'; typ:=p->>'question_type'; target:=p->>'question_status';
- IF typ IS NULL OR typ NOT IN('PG_TUNGGAL','PGK_MA','PGK_KATEGORI') OR target IS NULL OR target NOT IN('DRAFT','PENDING_REVIEW','NEEDS_REVISION','APPROVED','PUBLISHED') THEN RAISE EXCEPTION 'Jenis/status tidak valid.'; END IF;
+ IF typ IS NULL OR typ NOT IN('PG_TUNGGAL','PGK_MA','PGK_KATEGORI') OR target IS NULL OR target NOT IN('DRAFT','PENDING_REVIEW','REVISION_NEEDED','APPROVED','PUBLISHED') THEN RAISE EXCEPTION 'Jenis/status tidak valid.'; END IF;
  -- Lock the reference while saving; never trust the submitted display name.
  BEGIN
   SELECT s.* INTO STRICT subject FROM public.subjects s
@@ -152,7 +144,7 @@ BEGIN
    PERFORM public.review_question_version(locked_question.id,saved_version_id,'REVIEW','Review inline bank soal ADMIN.');
    PERFORM public.review_question_version(locked_question.id,saved_version_id,'APPROVE','Disetujui melalui review bank soal ADMIN.');
    IF target='PUBLISHED' THEN PERFORM public.review_question_version(locked_question.id,saved_version_id,'PUBLISH','Diterbitkan melalui review bank soal ADMIN.'); END IF;
-  ELSIF target='NEEDS_REVISION' THEN
+  ELSIF target='REVISION_NEEDED' THEN
    PERFORM public.review_question_version(locked_question.id,saved_version_id,'REQUEST_REVISION','Memerlukan revisi melalui bank soal ADMIN.');
   ELSE
    UPDATE public.question_versions SET version_status=target WHERE id=saved_version_id;
@@ -193,7 +185,7 @@ BEGIN
  INSERT INTO public.admin_question_bank_audit(question_id,version_id,actor_id,before_metadata,after_metadata) VALUES(locked_question.id,saved_version_id,auth.uid(),to_jsonb(locked_question),p- 'options'- 'category_items'- 'stimulus');
  RETURN jsonb_build_object('success',true,'version_id',saved_version_id,'new_version',create_new_version);
 END $$;
-REVOKE ALL ON FUNCTION public.admin_question_bank(text,jsonb) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.admin_question_bank(text,jsonb) TO authenticated;
-NOTIFY pgrst,'reload schema';
+
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;

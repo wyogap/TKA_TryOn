@@ -598,31 +598,11 @@ BEGIN
  RETURN NULL;
 END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_actor(p_permission text DEFAULT NULL) RETURNS uuid
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND account_status='active') THEN
- RAISE EXCEPTION 'A02_AUTH_REQUIRED' USING ERRCODE='42501'; END IF;
- IF p_permission IS NOT NULL AND NOT private.has_admin_permission(p_permission) THEN RAISE EXCEPTION 'A02_PERMISSION_REQUIRED' USING ERRCODE='42501'; END IF;
- RETURN auth.uid();
-END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_super() RETURNS uuid LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM private.a02_actor();
- IF NOT private.is_super_admin() THEN RAISE EXCEPTION 'A02_SUPERADMIN_REQUIRED' USING ERRCODE='42501'; END IF;
- RETURN auth.uid();
-END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_whatsapp(p_number text) RETURNS text LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
-DECLARE n text;
-BEGIN
- IF p_number IS NULL OR p_number !~ '^[+0-9 ()-]+$' THEN RAISE EXCEPTION 'A02_INVALID_WHATSAPP' USING ERRCODE='22023'; END IF;
- n:=regexp_replace(p_number,'[ ()-]','','g');
- IF n ~ '^08' THEN n:='+62'||substr(n,2); ELSIF n ~ '^628' THEN n:='+'||n; END IF;
- IF n !~ '^\+628[1-9][0-9]{7,10}$' THEN RAISE EXCEPTION 'A02_INVALID_WHATSAPP' USING ERRCODE='22023'; END IF;
- RETURN n;
-END $$;
+
+
+
 
 -- Preserve education-level initialization; existing auth UPDATE/login flows do not invoke INSERT trigger.
 CREATE OR REPLACE FUNCTION private.handle_new_user() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -635,269 +615,39 @@ BEGIN
  RETURN NEW;
 END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_profile(p_update jsonb DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_actor(); p public.profiles%ROWTYPE; wa text;
-BEGIN
- SELECT * INTO p FROM public.profiles WHERE id=uid FOR UPDATE;
- IF p_update IS NOT NULL THEN
- IF jsonb_typeof(p_update)<>'object' OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_update) k WHERE k NOT IN('full_name','whatsapp_number','whatsapp_consent')) THEN RAISE EXCEPTION 'A02_INVALID_PROFILE_FIELDS' USING ERRCODE='22023'; END IF;
- IF p_update ? 'full_name' AND (jsonb_typeof(p_update->'full_name')<>'string' OR length(btrim(p_update->>'full_name')) NOT BETWEEN 1 AND 160) THEN RAISE EXCEPTION 'A02_INVALID_NAME' USING ERRCODE='22023'; END IF;
- IF p_update ? 'whatsapp_consent' AND jsonb_typeof(p_update->'whatsapp_consent')<>'boolean' THEN RAISE EXCEPTION 'A02_INVALID_CONSENT' USING ERRCODE='22023'; END IF;
- wa:=CASE WHEN p_update ? 'whatsapp_number' THEN private.a02_whatsapp(p_update->>'whatsapp_number') ELSE p.whatsapp_number END;
- UPDATE public.profiles SET full_name=CASE WHEN p_update ? 'full_name' THEN btrim(p_update->>'full_name') ELSE full_name END,
- whatsapp_number=wa, whatsapp_consent_at=CASE WHEN p_update->>'whatsapp_consent'='true' THEN coalesce(whatsapp_consent_at,clock_timestamp()) WHEN p_update->>'whatsapp_consent'='false' THEN NULL ELSE whatsapp_consent_at END,
- updated_at=clock_timestamp() WHERE id=uid RETURNING * INTO p;
- END IF;
- RETURN jsonb_build_object('user_id',p.id,'full_name',p.full_name,'education_level',p.education_level,'whatsapp_number',p.whatsapp_number,'whatsapp_consent_at',p.whatsapp_consent_at,'contact_verified',false,'contact_required',p.whatsapp_number IS NULL);
-END $$;
+
 
 -- Registry writes only via superadmin. Referenced versions/nodes are immutable except activation.
-CREATE OR REPLACE FUNCTION public.a02_registry_mutate(p_kind text,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_super(); idv uuid; t public.a02_taxonomy_versions%ROWTYPE; n public.a02_taxonomy_nodes%ROWTYPE; b public.a02_blueprints%ROWTYPE; r jsonb;
-BEGIN
- IF p_data IS NULL OR jsonb_typeof(p_data)<>'object' THEN RAISE EXCEPTION 'A02_INVALID_OBJECT' USING ERRCODE='22023'; END IF;
- IF p_kind='source' THEN
- INSERT INTO public.a02_sources(code,title,url,sha256,issued_on,verified_at,evidence,active)
- VALUES(p_data->>'code',p_data->>'title',p_data->>'url',p_data->>'sha256',(p_data->>'issued_on')::date,(p_data->>'verified_at')::timestamptz,p_data->>'evidence',(p_data->>'active')::boolean)
- ON CONFLICT(code) DO UPDATE SET active=excluded.active WHERE public.a02_sources.title=excluded.title AND public.a02_sources.url=excluded.url AND public.a02_sources.sha256=excluded.sha256 AND public.a02_sources.evidence=excluded.evidence
- AND public.a02_sources.issued_on IS NOT DISTINCT FROM excluded.issued_on AND public.a02_sources.verified_at=excluded.verified_at
- RETURNING to_jsonb(a02_sources.*) INTO r;
- IF r IS NULL THEN RAISE EXCEPTION 'A02_SOURCE_IMMUTABLE'; END IF;
- ELSIF p_kind='taxonomy' THEN
- idv:=coalesce((p_data->>'id')::uuid,gen_random_uuid());
- SELECT * INTO t FROM public.a02_taxonomy_versions WHERE id=idv FOR UPDATE;
- IF FOUND THEN
- IF (p_data->>'expected_revision')::integer IS DISTINCT FROM t.revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- UPDATE public.a02_taxonomy_versions SET status=p_data->>'status',revision=revision+1 WHERE id=idv RETURNING to_jsonb(a02_taxonomy_versions.*) INTO r;
- ELSE
- INSERT INTO public.a02_taxonomy_versions(id,code,grade,subject_name,source_code,pdf_pages,status,created_by)
- VALUES(idv,p_data->>'code',(p_data->>'grade')::integer,p_data->>'subject_name',p_data->>'source_code',p_data->>'pdf_pages',p_data->>'status',uid) RETURNING to_jsonb(a02_taxonomy_versions.*) INTO r;
- END IF;
- ELSIF p_kind='node' THEN
- idv:=coalesce((p_data->>'id')::uuid,gen_random_uuid());
- SELECT * INTO n FROM public.a02_taxonomy_nodes WHERE id=idv FOR UPDATE;
- IF FOUND THEN
- -- Label/code/provenance changes require a new node/version, never rewrite historical meaning.
- IF (p_data->>'expected_revision')::integer IS DISTINCT FROM n.revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- UPDATE public.a02_taxonomy_nodes SET active=(p_data->>'active')::boolean,revision=revision+1 WHERE id=idv RETURNING to_jsonb(a02_taxonomy_nodes.*) INTO r;
- ELSE
- SELECT * INTO t FROM public.a02_taxonomy_versions WHERE id=(p_data->>'taxonomy_id')::uuid FOR UPDATE;
- IF NOT FOUND OR t.status<>'draft' THEN RAISE EXCEPTION 'A02_TAXONOMY_NOT_DRAFT'; END IF;
- IF (t.subject_name='Matematika' AND p_data->>'dimension' IN('text_type','reading_competency','reading_subcompetency')) OR (t.subject_name='Bahasa Indonesia' AND p_data->>'dimension' IN('math_domain','math_subdomain')) THEN RAISE EXCEPTION 'A02_DIMENSION_MISMATCH'; END IF;
- IF p_data->>'parent_id' IS NOT NULL AND NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=(p_data->>'parent_id')::uuid AND taxonomy_id=t.id) THEN RAISE EXCEPTION 'A02_PARENT_MISMATCH'; END IF;
- INSERT INTO public.a02_taxonomy_nodes(id,taxonomy_id,code,dimension,label,parent_id,pdf_pages,active)
- VALUES(idv,t.id,p_data->>'code',p_data->>'dimension',p_data->>'label',(p_data->>'parent_id')::uuid,p_data->>'pdf_pages',(p_data->>'active')::boolean) RETURNING to_jsonb(a02_taxonomy_nodes.*) INTO r;
- END IF;
- ELSIF p_kind='blueprint' THEN
- idv:=coalesce((p_data->>'id')::uuid,gen_random_uuid());
- SELECT * INTO b FROM public.a02_blueprints WHERE id=idv FOR UPDATE;
- IF FOUND THEN
- IF (p_data->>'expected_revision')::integer IS DISTINCT FROM b.revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- UPDATE public.a02_blueprints SET status=p_data->>'status',revision=revision+1 WHERE id=idv RETURNING to_jsonb(a02_blueprints.*) INTO r;
- ELSE
- INSERT INTO public.a02_blueprints(id,code,version,taxonomy_id,mode,total_questions,duration_minutes,topic_counts,status,policy_kind,official_evidence,created_by)
- VALUES(idv,p_data->>'code',(p_data->>'version')::integer,(p_data->>'taxonomy_id')::uuid,p_data->>'mode',(p_data->>'total_questions')::integer,(p_data->>'duration_minutes')::integer,p_data->'topic_counts',p_data->>'status',p_data->>'policy_kind',p_data->>'official_evidence',uid) RETURNING * INTO b;
- r:=to_jsonb(b);
- END IF;
- IF r->>'status'='active' THEN PERFORM private.a02_validate_blueprint(idv); END IF;
- ELSE RAISE EXCEPTION 'A02_INVALID_REGISTRY_KIND' USING ERRCODE='22023'; END IF;
- RETURN r;
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_classify(p_version_id uuid,p_expected_revision integer,p_taxonomy_id uuid,p_topic_id uuid,p_node_ids uuid[]) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_actor('bank_soal.edit'); v public.question_versions%ROWTYPE; q public.questions%ROWTYPE; t public.a02_taxonomy_versions%ROWTYPE; snap jsonb; rev integer;
-BEGIN
- SELECT q0.* INTO q FROM public.questions q0 JOIN public.question_versions v0 ON v0.question_id=q0.id WHERE v0.id=p_version_id FOR UPDATE OF q0;
- SELECT * INTO v FROM public.question_versions WHERE id=p_version_id FOR UPDATE;
- IF NOT FOUND THEN RAISE EXCEPTION 'A02_VERSION_NOT_FOUND'; END IF;
- IF v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions WHERE question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions WHERE question_version_id=v.id) THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- SELECT revision INTO rev FROM public.a02_classifications WHERE version_id=v.id;
- IF coalesce(rev,0) IS DISTINCT FROM p_expected_revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- SELECT * INTO t FROM public.a02_taxonomy_versions WHERE id=p_taxonomy_id AND status='active' FOR SHARE;
- IF NOT FOUND OR t.grade<>q.grade OR t.subject_name<>q.subject_name THEN RAISE EXCEPTION 'A02_TAXONOMY_MISMATCH'; END IF;
- IF p_node_ids IS NULL OR cardinality(p_node_ids)=0 OR cardinality(p_node_ids)<>(SELECT count(DISTINCT x) FROM unnest(p_node_ids) x) OR
- EXISTS(SELECT 1 FROM unnest(p_node_ids) x WHERE NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes n WHERE n.id=x AND n.taxonomy_id=t.id AND n.active)) OR
- NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=p_topic_id AND taxonomy_id=t.id AND active AND dimension='topic') THEN RAISE EXCEPTION 'A02_INVALID_NODES'; END IF;
- IF EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids||ARRAY[p_topic_id]) AND parent_id IS NOT NULL AND NOT(parent_id=ANY(p_node_ids||ARRAY[p_topic_id]))) THEN RAISE EXCEPTION 'A02_INCOMPLETE_HIERARCHY'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='indicator') OR
- NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='cognitive_level') OR
- (t.subject_name='Matematika' AND (NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='math_domain') OR NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='math_subdomain') OR NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='competency'))) OR
- (t.subject_name='Bahasa Indonesia' AND (NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='reading_competency') OR NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='reading_subcompetency') OR NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=ANY(p_node_ids) AND dimension='text_type'))) THEN RAISE EXCEPTION 'A02_REQUIRED_DIMENSIONS'; END IF;
- SELECT jsonb_build_object('provenance','version_snapshot','taxonomy',to_jsonb(t),'source',to_jsonb(s),'topic',to_jsonb(topic),'nodes',(SELECT jsonb_agg(to_jsonb(n) ORDER BY n.dimension,n.code) FROM public.a02_taxonomy_nodes n WHERE n.id=ANY(p_node_ids)),
- 'question_type',q.question_type,'difficulty',q.difficulty,'source_reference',q.source_reference,'usage_rights',q.usage_rights)
- INTO snap FROM public.a02_sources s CROSS JOIN public.a02_taxonomy_nodes topic WHERE s.code=t.source_code AND topic.id=p_topic_id;
- INSERT INTO public.a02_classifications(version_id,taxonomy_id,topic_id,node_ids,snapshot,updated_by)
- VALUES(v.id,t.id,p_topic_id,p_node_ids,snap,uid) ON CONFLICT(version_id) DO UPDATE SET taxonomy_id=excluded.taxonomy_id,topic_id=excluded.topic_id,node_ids=excluded.node_ids,snapshot=excluded.snapshot,revision=a02_classifications.revision+1,updated_by=uid,updated_at=clock_timestamp();
- RETURN jsonb_build_object('version_id',v.id,'revision',coalesce(rev,0)+1,'classification',snap);
-END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_metadata_valid(p_version_id uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT EXISTS(SELECT 1 FROM public.question_versions v JOIN public.questions q ON q.id=v.question_id JOIN public.a02_classifications c ON c.version_id=v.id
- JOIN public.a02_taxonomy_versions t ON t.id=c.taxonomy_id JOIN public.a02_sources s ON s.code=t.source_code
- WHERE v.id=p_version_id AND t.status='active' AND s.active AND t.grade=q.grade AND t.subject_name=q.subject_name
- AND q.grade IN(6,9) AND length(btrim(v.question_text))>0 AND length(btrim(v.explanation))>0 AND length(btrim(v.content_hash))>0
- AND length(btrim(q.source_reference))>0 AND q.usage_rights IN('ORISINAL','BERLISENSI','IZIN_TERTULIS','DOMAIN_PUBLIK') AND q.difficulty IN('MUDAH','SEDANG','SULIT')
- AND NOT coalesce((c.snapshot->>'invalidated')::boolean,false)
- AND c.snapshot->>'question_type'=q.question_type AND c.snapshot->>'difficulty'=q.difficulty
- AND c.snapshot->>'source_reference'=q.source_reference AND c.snapshot->>'usage_rights'=q.usage_rights
- AND NOT EXISTS(SELECT 1 FROM unnest(c.node_ids||ARRAY[c.topic_id]) x WHERE NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes n WHERE n.id=x AND n.active AND n.taxonomy_id=t.id))
- AND (v.stimulus_id IS NULL OR EXISTS(SELECT 1 FROM public.question_stimuli st WHERE st.id=v.stimulus_id AND st.stimulus_status='APPROVED' AND length(btrim(st.source_reference))>0 AND st.usage_rights IN('ORISINAL','BERLISENSI','IZIN_TERTULIS','DOMAIN_PUBLIK')))
- AND ((q.question_type IN('PG_TUNGGAL','PGK_MA') AND (SELECT count(*) FROM public.question_options o WHERE o.question_version_id=v.id)>=2
- AND (SELECT count(*) FROM public.question_options o WHERE o.question_version_id=v.id AND o.is_correct)>=1
- AND (q.question_type<>'PG_TUNGGAL' OR (SELECT count(*) FROM public.question_options o WHERE o.question_version_id=v.id AND o.is_correct)=1)
- AND NOT EXISTS(SELECT 1 FROM public.question_options o WHERE o.question_version_id=v.id AND length(btrim(o.option_text))=0))
- OR (q.question_type='PGK_KATEGORI' AND EXISTS(SELECT 1 FROM public.question_category_items ci WHERE ci.question_version_id=v.id)
- AND NOT EXISTS(SELECT 1 FROM public.question_category_items ci WHERE ci.question_version_id=v.id AND (length(btrim(ci.item_text))=0 OR cardinality(regexp_split_to_array(ci.category_label,'\s*/\s*'))<2 OR NOT(ci.correct_category=ANY(regexp_split_to_array(ci.category_label,'\s*/\s*'))))))))
-$$;
 
-CREATE OR REPLACE FUNCTION private.a02_eligible(p_taxonomy_id uuid DEFAULT NULL) RETURNS TABLE(question_id uuid,version_id uuid,topic_id uuid,grade integer,subject_name text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT q.id,v.id,c.topic_id,q.grade::integer,q.subject_name FROM public.questions q JOIN public.question_versions v ON v.question_id=q.id
- JOIN public.a02_classifications c ON c.version_id=v.id WHERE q.question_status='PUBLISHED' AND v.is_current AND v.version_status='PUBLISHED'
- AND (p_taxonomy_id IS NULL OR c.taxonomy_id=p_taxonomy_id) AND private.a02_metadata_valid(v.id)
- AND EXISTS(SELECT 1 FROM public.question_reviews r WHERE r.question_version_id=v.id AND r.question_id=q.id AND r.review_action='APPROVE' AND r.reviewer_id IS DISTINCT FROM v.created_by
- AND r.reviewed_at>=(SELECT max(e.created_at) FROM public.a02_editorial_events e WHERE e.version_id=v.id AND e.action='submit'))
-$$;
 
-CREATE OR REPLACE FUNCTION public.a02_inventory() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM private.a02_actor('bank_soal.view');
- RETURN (SELECT jsonb_agg(jsonb_build_object('grade',g,'subject_name',s,'target',100,'actual',actual,'eligible',eligible,'shortage',greatest(100-eligible,0)) ORDER BY g,s)
- FROM (SELECT g,s,(SELECT count(DISTINCT q.id) FROM public.questions q WHERE q.grade=g AND q.subject_name=s) actual,
- (SELECT count(DISTINCT e.question_id) FROM private.a02_eligible() e WHERE e.grade=g AND e.subject_name=s) eligible
- FROM unnest(ARRAY[6,9]) g CROSS JOIN unnest(ARRAY['Bahasa Indonesia','Matematika']) s) counts);
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_editorial(p_version_id uuid,p_expected_status text,p_expected_classification_revision integer,p_action text,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid; v public.question_versions%ROWTYPE; q public.questions%ROWTYPE; ns text;
-BEGIN
- IF p_action IS NULL OR p_action NOT IN('submit','approve','request_revision','publish','archive') OR p_note IS NULL OR length(btrim(p_note)) NOT BETWEEN 3 AND 4000 THEN RAISE EXCEPTION 'A02_INVALID_EDITORIAL_INPUT' USING ERRCODE='22023'; END IF;
- uid:=private.a02_actor(CASE p_action WHEN 'submit' THEN 'bank_soal.edit' WHEN 'approve' THEN 'bank_soal.review' WHEN 'request_revision' THEN 'bank_soal.review' WHEN 'publish' THEN 'bank_soal.publish' ELSE 'bank_soal.moderate' END);
- -- Same question lock order for all editorial operations.
- SELECT q0.* INTO q FROM public.questions q0 JOIN public.question_versions v0 ON v0.question_id=q0.id WHERE v0.id=p_version_id FOR UPDATE OF q0;
- SELECT * INTO v FROM public.question_versions WHERE id=p_version_id FOR UPDATE;
- IF NOT FOUND THEN RAISE EXCEPTION 'A02_VERSION_NOT_FOUND'; END IF;
- IF v.version_status IS DISTINCT FROM p_expected_status OR p_expected_classification_revision IS DISTINCT FROM (SELECT revision FROM public.a02_classifications WHERE version_id=v.id) THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- IF p_action<>'archive' AND EXISTS(SELECT 1 FROM public.question_versions WHERE question_id=q.id AND version_number>v.version_number) THEN RAISE EXCEPTION 'A02_STALE_VERSION' USING ERRCODE='40001'; END IF;
- IF p_action='submit' THEN
- IF v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR NOT private.a02_metadata_valid(v.id) THEN RAISE EXCEPTION 'A02_NOT_SUBMITTABLE'; END IF; ns:='PENDING_REVIEW';
- ELSIF p_action IN('approve','request_revision') THEN
- IF v.version_status<>'PENDING_REVIEW' OR NOT EXISTS(SELECT 1 FROM public.a02_editorial_events WHERE version_id=v.id AND action='submit') THEN RAISE EXCEPTION 'A02_NOT_REVIEWABLE'; END IF;
- IF v.created_by IS NULL OR v.created_by=uid OR EXISTS(SELECT 1 FROM public.a02_editorial_events WHERE version_id=v.id AND action='submit' AND actor_id=uid) THEN RAISE EXCEPTION 'A02_SELF_REVIEW_FORBIDDEN' USING ERRCODE='42501'; END IF;
- IF p_action='approve' AND NOT private.a02_metadata_valid(v.id) THEN RAISE EXCEPTION 'A02_METADATA_INVALID'; END IF;
- ns:=CASE p_action WHEN 'approve' THEN 'APPROVED' ELSE 'NEEDS_REVISION' END;
- ELSIF p_action='publish' THEN
- IF v.version_status<>'APPROVED' OR NOT private.a02_metadata_valid(v.id) OR NOT EXISTS(SELECT 1 FROM public.question_reviews WHERE question_version_id=v.id AND review_action='APPROVE' AND reviewer_id<>v.created_by AND reviewed_at>=(SELECT max(created_at) FROM public.a02_editorial_events WHERE version_id=v.id AND action='submit')) THEN RAISE EXCEPTION 'A02_NOT_PUBLISHABLE'; END IF;
- UPDATE public.question_versions SET is_current=false,version_status=CASE WHEN version_status='PUBLISHED' THEN 'SUPERSEDED' ELSE version_status END WHERE question_id=q.id AND is_current AND id<>v.id;
- UPDATE public.question_versions SET is_current=true WHERE id=v.id; ns:='PUBLISHED';
- ELSE
- UPDATE public.questions SET question_status='ARCHIVED' WHERE id=q.id;
- INSERT INTO public.a02_editorial_events(question_id,version_id,action,actor_id,note) VALUES(q.id,v.id,p_action,uid,p_note);
- RETURN jsonb_build_object('version_id',v.id,'status','ARCHIVED');
- END IF;
- UPDATE public.question_versions SET version_status=ns WHERE id=v.id;
- -- A pending revision must not take a currently published question out of service.
- IF p_action='publish' OR q.question_status<>'PUBLISHED' THEN UPDATE public.questions SET question_status=ns WHERE id=q.id; END IF;
- INSERT INTO public.a02_editorial_events(question_id,version_id,action,actor_id,note) VALUES(q.id,v.id,p_action,uid,p_note);
- IF p_action IN('submit','approve','request_revision') THEN
- INSERT INTO public.question_reviews(question_id,question_version_id,reviewer_id,review_action,review_notes,reviewed_at) VALUES(q.id,v.id,uid,CASE p_action WHEN 'submit' THEN 'SUBMIT' WHEN 'approve' THEN 'APPROVE' ELSE 'REQUEST_REVISION' END,p_note,clock_timestamp()); END IF;
- RETURN jsonb_build_object('version_id',v.id,'status',ns,'classification_revision',p_expected_classification_revision);
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_business_config(p_update jsonb DEFAULT NULL,p_expected_revision integer DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE b public.a02_business_settings%ROWTYPE;
-BEGIN
- IF p_update IS NOT NULL THEN
- PERFORM private.a02_super();
- IF jsonb_typeof(p_update)<>'object' OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_update) k WHERE k NOT IN('manager_whatsapp','individual_price_label','school_price_label','individual_template','school_template','legacy_start_enforcement')) THEN RAISE EXCEPTION 'A02_INVALID_SETTINGS' USING ERRCODE='22023'; END IF;
- SELECT * INTO b FROM public.a02_business_settings FOR UPDATE;
- IF b.revision IS DISTINCT FROM p_expected_revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- IF EXISTS(SELECT 1 FROM jsonb_each(p_update) e WHERE e.key NOT IN('legacy_start_enforcement') AND (jsonb_typeof(e.value)<>'string' OR length(btrim(e.value#>>'{}')) NOT BETWEEN 1 AND 2000)) OR (p_update ? 'legacy_start_enforcement' AND jsonb_typeof(p_update->'legacy_start_enforcement')<>'boolean') THEN RAISE EXCEPTION 'A02_INVALID_SETTINGS' USING ERRCODE='22023'; END IF;
- UPDATE public.a02_business_settings SET manager_whatsapp=CASE WHEN p_update ? 'manager_whatsapp' THEN private.a02_whatsapp(p_update->>'manager_whatsapp') ELSE manager_whatsapp END,
- individual_price_label=coalesce(p_update->>'individual_price_label',individual_price_label),school_price_label=coalesce(p_update->>'school_price_label',school_price_label),
- individual_template=coalesce(p_update->>'individual_template',individual_template),school_template=coalesce(p_update->>'school_template',school_template),
- legacy_start_enforcement=coalesce((p_update->>'legacy_start_enforcement')::boolean,legacy_start_enforcement),revision=revision+1;
- END IF;
- SELECT * INTO b FROM public.a02_business_settings;
- RETURN jsonb_build_object('manager_whatsapp',b.manager_whatsapp,'individual_price_label',b.individual_price_label,'school_price_label',b.school_price_label,'individual_template',b.individual_template,'school_template',b.school_template,'legacy_start_enforcement',b.legacy_start_enforcement,'revision',b.revision);
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_subscription_set(p_user_id uuid,p_school_id uuid,p_status text,p_expires_at timestamptz,p_expected_revision integer,p_reason text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_super(); s public.a02_subscriptions%ROWTYPE; old jsonb;
-BEGIN
- IF (p_user_id IS NULL)=(p_school_id IS NULL) OR p_status IS NULL OR p_status NOT IN('none','pending','active','inactive') OR p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 3 AND 2000 OR (p_expires_at IS NOT NULL AND p_expires_at<=clock_timestamp() AND p_status='active') THEN RAISE EXCEPTION 'A02_INVALID_SUBSCRIPTION' USING ERRCODE='22023'; END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('a02:subscription:'||coalesce(p_user_id,p_school_id)::text,0));
- SELECT * INTO s FROM public.a02_subscriptions WHERE user_id=p_user_id OR school_id=p_school_id FOR UPDATE;
- IF coalesce(s.revision,0) IS DISTINCT FROM p_expected_revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- old:=CASE WHEN s.id IS NOT NULL THEN to_jsonb(s) END;
- IF s.id IS NULL THEN
- INSERT INTO public.a02_subscriptions(user_id,school_id,status,expires_at,updated_by) VALUES(p_user_id,p_school_id,p_status,p_expires_at,uid) RETURNING * INTO s;
- ELSE UPDATE public.a02_subscriptions SET status=p_status,expires_at=p_expires_at,revision=revision+1,updated_by=uid,updated_at=clock_timestamp() WHERE id=s.id RETURNING * INTO s; END IF;
- INSERT INTO public.a02_subscription_audit(subscription_id,actor_id,old_data,new_data,reason) VALUES(s.id,uid,old,to_jsonb(s),p_reason);
- RETURN to_jsonb(s);
-END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_subscribed(p_user_id uuid,p_school_id uuid DEFAULT NULL) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT EXISTS(SELECT 1 FROM public.a02_subscriptions s WHERE s.status='active' AND (s.expires_at IS NULL OR s.expires_at>statement_timestamp()) AND
- ((p_school_id IS NULL AND s.user_id=p_user_id) OR (s.school_id IS NOT NULL AND (p_school_id IS NULL OR s.school_id=p_school_id) AND EXISTS(
- SELECT 1 FROM public.school_memberships m JOIN public.schools sc ON sc.id=m.school_id WHERE m.user_id=p_user_id AND m.school_id=s.school_id AND m.status='active' AND m.role='student' AND sc.status='active'))))
-$$;
 
-CREATE OR REPLACE FUNCTION public.a02_subscription_context() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
-  RAISE EXCEPTION 'A02_FEATURE_DISABLED' USING ERRCODE='0A000';
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_subscription_request(p_school_id uuid DEFAULT NULL) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_actor(); rid uuid;
-BEGIN
- IF p_school_id IS NOT NULL THEN PERFORM private.require_school_staff(p_school_id); END IF;
- PERFORM pg_advisory_xact_lock(hashtextextended('a02:request:'||coalesce(p_school_id,uid)::text,0));
- SELECT id INTO rid FROM public.a02_subscription_requests WHERE status='pending' AND ((p_school_id IS NULL AND school_id IS NULL AND user_id=uid) OR school_id=p_school_id);
- IF rid IS NOT NULL THEN RETURN rid; END IF;
- IF (SELECT count(*) FROM public.a02_subscription_requests WHERE user_id=uid AND created_at>clock_timestamp()-interval '1 day')>=5 THEN RAISE EXCEPTION 'A02_REQUEST_RATE_LIMIT'; END IF;
- INSERT INTO public.a02_subscription_requests(user_id,school_id) VALUES(uid,p_school_id) RETURNING id INTO rid;
- RETURN rid;
-END $$;
+
+
+
+
+
+
+
+
+
+
+
 
 -- No-op sengaja mempertahankan pemanggil internal sekolah; bukan blokir sekolah.
-CREATE OR REPLACE FUNCTION private.a02_entitle(p_attempt_id uuid,p_mode text,p_school_id uuid DEFAULT NULL) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
-  RETURN;
-END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_validate_blueprint(p_id uuid) RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE b public.a02_blueprints%ROWTYPE; x jsonb; total integer:=0; ids uuid[]:='{}'; tid uuid; cnt integer;
-BEGIN
- SELECT * INTO b FROM public.a02_blueprints WHERE id=p_id;
- IF NOT FOUND OR b.total_questions IS NULL OR b.duration_minutes IS NULL OR jsonb_typeof(b.topic_counts)<>'array' OR jsonb_array_length(b.topic_counts)=0 THEN RAISE EXCEPTION 'A02_INVALID_BLUEPRINT'; END IF;
- -- Framework 047 does not establish official standalone counts/durations. No activation until separately verified policy is implemented.
- IF b.policy_kind='official' THEN RAISE EXCEPTION 'A02_OFFICIAL_POLICY_PENDING_VALIDATION' USING ERRCODE='0A000'; END IF;
- IF NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_versions WHERE id=b.taxonomy_id AND status='active') THEN RAISE EXCEPTION 'A02_TAXONOMY_INACTIVE'; END IF;
- FOR x IN SELECT value FROM jsonb_array_elements(b.topic_counts) LOOP
- IF jsonb_typeof(x)<>'object' OR x->>'count' IS NULL OR x->>'count' !~ '^[1-9][0-9]{0,2}$' OR x->>'topic_id' IS NULL OR EXISTS(SELECT 1 FROM jsonb_object_keys(x) k WHERE k NOT IN('topic_id','count')) THEN RAISE EXCEPTION 'A02_INVALID_TOPIC_COUNT'; END IF;
- tid:=(x->>'topic_id')::uuid; cnt:=(x->>'count')::integer;
- IF tid=ANY(ids) OR NOT EXISTS(SELECT 1 FROM public.a02_taxonomy_nodes WHERE id=tid AND taxonomy_id=b.taxonomy_id AND dimension='topic' AND active) THEN RAISE EXCEPTION 'A02_INVALID_BLUEPRINT_TOPIC'; END IF;
- ids:=array_append(ids,tid); total:=total+cnt;
- END LOOP;
- IF total<>b.total_questions THEN RAISE EXCEPTION 'A02_BLUEPRINT_TOTAL_MISMATCH'; END IF;
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_catalog() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM private.a02_actor();
- RETURN jsonb_build_object('sources',coalesce((SELECT jsonb_agg(to_jsonb(s)) FROM public.a02_sources s WHERE active),'[]'::jsonb),
- 'taxonomies',coalesce((SELECT jsonb_agg(to_jsonb(t)) FROM public.a02_taxonomy_versions t WHERE status='active'),'[]'::jsonb),
- 'nodes',coalesce((SELECT jsonb_agg(to_jsonb(n)) FROM public.a02_taxonomy_nodes n JOIN public.a02_taxonomy_versions t ON t.id=n.taxonomy_id WHERE n.active AND t.status='active'),'[]'::jsonb),
- 'blueprints',coalesce((SELECT jsonb_agg(to_jsonb(b)-'created_by') FROM public.a02_blueprints b WHERE status='active'),'[]'::jsonb));
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_start(p_blueprint_id uuid,p_adaptive boolean DEFAULT false) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
-  RAISE EXCEPTION 'A02_FEATURE_DISABLED' USING ERRCODE='0A000';
-END $$;
+
+
+
+
 
 CREATE OR REPLACE FUNCTION public.get_student_exam_history(p_limit integer DEFAULT 50,p_before timestamptz DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE uid uuid:=private.a02_actor();
@@ -913,144 +663,25 @@ BEGIN
 END $$;
 
 -- New strict import is additive. Existing TQBS/AI APIs are unchanged and never become eligible implicitly.
-CREATE OR REPLACE FUNCTION public.a02_import(p_payload jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_super(); result jsonb; rowv record; qid uuid; vid uuid; cls jsonb; saved jsonb:='[]';
-BEGIN
- IF p_payload IS NULL OR jsonb_typeof(p_payload)<>'object' OR jsonb_typeof(p_payload->'questions') IS DISTINCT FROM 'array'
- OR jsonb_array_length(p_payload->'questions') NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'A02_INVALID_IMPORT' USING ERRCODE='22023'; END IF;
- -- Legacy persistence is transactional; all rows are rolled back if any classification is invalid.
- result:=public.save_ai_question_draft_batch(p_payload);
- FOR rowv IN SELECT value,ordinality FROM jsonb_array_elements(p_payload->'questions') WITH ORDINALITY LOOP
- SELECT imported_record_id INTO qid FROM public.question_import_rows WHERE batch_id=(result->>'batch_id')::uuid AND source_row_number=rowv.ordinality;
- IF qid IS NULL THEN RAISE EXCEPTION 'A02_IMPORT_ROW_NOT_PERSISTED'; END IF;
- SELECT id INTO STRICT vid FROM public.question_versions WHERE question_id=qid AND version_number=1;
- UPDATE public.question_versions SET version_status='DRAFT',is_current=false WHERE id=vid;
- IF rowv.value->>'difficulty' IS NULL THEN RAISE EXCEPTION 'A02_IMPORT_DIFFICULTY_REQUIRED' USING ERRCODE='22023'; END IF;
- UPDATE public.questions SET difficulty=rowv.value->>'difficulty' WHERE id=qid;
- cls:=rowv.value->'classification';
- IF jsonb_typeof(cls) IS DISTINCT FROM 'object' OR jsonb_typeof(cls->'node_ids') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'A02_IMPORT_CLASSIFICATION_REQUIRED' USING ERRCODE='22023'; END IF;
- PERFORM public.a02_classify(vid,0,(cls->>'taxonomy_id')::uuid,(cls->>'topic_id')::uuid,ARRAY(SELECT value::uuid FROM jsonb_array_elements_text(cls->'node_ids')));
- saved:=saved||jsonb_build_array(jsonb_build_object('row',rowv.ordinality,'question_id',qid,'version_id',vid,'classification_revision',1,'status','DRAFT'));
- END LOOP;
- RETURN result||jsonb_build_object('rows',saved,'publication_status','DRAFT');
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_evaluation(p_school_id uuid,p_grade integer DEFAULT NULL) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
-  RAISE EXCEPTION 'A02_FEATURE_DISABLED' USING ERRCODE='0A000';
-END $$;
+
+
 
 -- Immutable historical payloads: status/current flag transitions alone remain legal.
-CREATE OR REPLACE FUNCTION private.a02_freeze() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE vid uuid; frozen boolean;
-BEGIN
- IF TG_TABLE_NAME IN('a02_attempt_context','a02_attempt_metadata','a02_editorial_events','a02_subscription_audit') THEN RAISE EXCEPTION 'A02_AUDIT_IMMUTABLE'; END IF;
- IF TG_TABLE_NAME='question_versions' THEN
- vid:=OLD.id;
- frozen:=OLD.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions WHERE question_version_id=vid) OR EXISTS(SELECT 1 FROM public.school_assignment_questions WHERE question_version_id=vid);
- IF TG_OP='DELETE' AND frozen THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- IF TG_OP='UPDATE' AND frozen AND (to_jsonb(NEW)-ARRAY['version_status','is_current']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['version_status','is_current']) THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- IF TG_OP='UPDATE' AND OLD.version_status IN('PUBLISHED','SUPERSEDED') AND NEW.version_status NOT IN('PUBLISHED','SUPERSEDED') THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- ELSE
- IF TG_TABLE_NAME='a02_classifications' THEN
- IF TG_OP='INSERT' THEN vid:=NEW.version_id; ELSE vid:=OLD.version_id; END IF;
- ELSIF TG_OP='INSERT' THEN vid:=NEW.question_version_id; ELSE vid:=OLD.question_version_id; END IF;
- -- Legacy import/revision writes options after creating PENDING_REVIEW versions.
- -- Preserve those APIs, but never allow additions to approved/published/used payloads.
- SELECT CASE WHEN TG_OP='INSERT' AND TG_TABLE_NAME<>'a02_classifications' THEN version_status IN('APPROVED','PUBLISHED','SUPERSEDED') ELSE version_status NOT IN('DRAFT','NEEDS_REVISION') END
- INTO frozen FROM public.question_versions WHERE id=vid;
- IF frozen OR EXISTS(SELECT 1 FROM public.exam_attempt_questions WHERE question_version_id=vid) OR EXISTS(SELECT 1 FROM public.school_assignment_questions WHERE question_version_id=vid) THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- END IF;
- IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
-END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_freeze_shared() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE frozen boolean;
-BEGIN
- IF TG_TABLE_NAME='questions' THEN
-  IF current_setting('app.allow_import_update', true)='1' AND TG_OP='UPDATE' THEN
-   RETURN NEW;
-  END IF;
-  SELECT EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=OLD.id AND
-  (v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions aq WHERE aq.question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions sq WHERE sq.question_version_id=v.id))) INTO frozen;
-  IF frozen AND (TG_OP='DELETE' OR (to_jsonb(NEW)-ARRAY['question_status','updated_at']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['question_status','updated_at'])) THEN RAISE EXCEPTION 'A02_SHARED_METADATA_FROZEN'; END IF;
- ELSE
-  IF current_setting('app.allow_stimulus_edit', true)='1' AND TG_OP='UPDATE' THEN
-   RETURN NEW;
-  END IF;
-  SELECT EXISTS(SELECT 1 FROM public.question_versions v WHERE v.stimulus_id=OLD.id AND
-  (v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions aq WHERE aq.question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions sq WHERE sq.question_version_id=v.id))) INTO frozen;
-  IF frozen THEN RAISE EXCEPTION 'A02_STIMULUS_FROZEN'; END IF;
- END IF;
- IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
-END $$;
+
+
 
 -- Additive revision path creates a real editable draft instead of stranding legacy PENDING_REVIEW.
-CREATE OR REPLACE FUNCTION public.a02_revision(p_question_id uuid,p_expected_version_id uuid,p_payload jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE result jsonb; latest uuid;
-BEGIN
- PERFORM private.a02_actor('bank_soal.edit');
- PERFORM 1 FROM public.questions WHERE id=p_question_id FOR UPDATE;
- SELECT id INTO latest FROM public.question_versions WHERE question_id=p_question_id ORDER BY version_number DESC LIMIT 1;
- IF latest IS DISTINCT FROM p_expected_version_id OR latest IS NULL THEN RAISE EXCEPTION 'A02_STALE_VERSION' USING ERRCODE='40001'; END IF;
- result:=public.save_question_revision(p_question_id,p_payload);
- UPDATE public.question_versions SET version_status='DRAFT' WHERE id=(result->>'version_id')::uuid;
- RETURN result||jsonb_build_object('version_status','DRAFT','classification_revision',0);
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_stimulus_review(p_version_id uuid,p_expected_status text,p_note text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_actor('bank_soal.review'); st public.question_stimuli%ROWTYPE; v public.question_versions%ROWTYPE;
-BEGIN
- PERFORM 1 FROM public.questions q JOIN public.question_versions qv ON qv.question_id=q.id WHERE qv.id=p_version_id FOR UPDATE OF q;
- SELECT * INTO v FROM public.question_versions WHERE id=p_version_id FOR UPDATE;
- IF NOT FOUND OR v.version_status NOT IN('DRAFT','NEEDS_REVISION') THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- SELECT * INTO st FROM public.question_stimuli WHERE id=v.stimulus_id FOR UPDATE;
- IF NOT FOUND OR st.stimulus_status IS DISTINCT FROM p_expected_status THEN RAISE EXCEPTION 'A02_STALE_STIMULUS' USING ERRCODE='40001'; END IF;
- IF st.created_by IS NULL OR st.created_by=uid OR p_note IS NULL OR length(btrim(p_note)) NOT BETWEEN 3 AND 4000 OR length(btrim(st.source_reference))=0 OR st.usage_rights NOT IN('ORISINAL','BERLISENSI','IZIN_TERTULIS','DOMAIN_PUBLIK') THEN RAISE EXCEPTION 'A02_INVALID_STIMULUS_REVIEW' USING ERRCODE='42501'; END IF;
- UPDATE public.question_stimuli SET stimulus_status='APPROVED' WHERE id=st.id;
- INSERT INTO public.question_reviews(question_id,question_version_id,reviewer_id,review_action,review_notes) VALUES(v.question_id,v.id,uid,'COMMENT','Stimulus approved: '||p_note);
- RETURN jsonb_build_object('stimulus_id',st.id,'status','APPROVED');
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_question_metadata(p_version_id uuid,p_expected_revision integer,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE v public.question_versions%ROWTYPE; rev integer; result jsonb;
-BEGIN
- PERFORM private.a02_actor('bank_soal.edit');
- PERFORM 1 FROM public.questions q JOIN public.question_versions qv ON qv.question_id=q.id WHERE qv.id=p_version_id FOR UPDATE OF q;
- SELECT * INTO v FROM public.question_versions WHERE id=p_version_id FOR UPDATE;
- IF NOT FOUND OR v.version_status NOT IN('DRAFT','NEEDS_REVISION') THEN RAISE EXCEPTION 'A02_VERSION_FROZEN'; END IF;
- SELECT revision INTO rev FROM public.a02_classifications WHERE version_id=v.id;
- IF coalesce(rev,0) IS DISTINCT FROM p_expected_revision THEN RAISE EXCEPTION 'A02_STALE_REVISION' USING ERRCODE='40001'; END IF;
- IF p_data IS NULL OR jsonb_typeof(p_data)<>'object' OR EXISTS(SELECT 1 FROM jsonb_object_keys(p_data) k WHERE k NOT IN('source_reference','usage_rights','difficulty')) OR EXISTS(SELECT 1 FROM jsonb_each(p_data) e WHERE jsonb_typeof(e.value)<>'string' OR length(btrim(e.value#>>'{}'))=0) THEN RAISE EXCEPTION 'A02_INVALID_METADATA' USING ERRCODE='22023'; END IF;
- UPDATE public.questions SET source_reference=coalesce(p_data->>'source_reference',source_reference),usage_rights=coalesce(p_data->>'usage_rights',usage_rights),difficulty=coalesce(p_data->>'difficulty',difficulty) WHERE id=v.question_id RETURNING to_jsonb(questions.*) INTO result;
- -- Never reset a revision token (ABA). Require classification before metadata editing,
- -- retain its provenance, and invalidate it until explicit reclassification.
- IF rev IS NULL THEN RAISE EXCEPTION 'A02_CLASSIFICATION_REQUIRED'; END IF;
- UPDATE public.a02_classifications SET snapshot=snapshot||'{"invalidated":true}'::jsonb,
- revision=revision+1,updated_by=auth.uid(),updated_at=clock_timestamp() WHERE version_id=v.id;
- RETURN jsonb_build_object('version_id',v.id,'classification_revision',rev+1,'question',result);
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_editorial_context(p_version_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM private.a02_actor('bank_soal.view');
- IF NOT EXISTS(SELECT 1 FROM public.question_versions WHERE id=p_version_id) THEN RAISE EXCEPTION 'A02_VERSION_NOT_FOUND'; END IF;
- RETURN jsonb_build_object('version_id',p_version_id,'classification',(SELECT to_jsonb(c) FROM public.a02_classifications c WHERE version_id=p_version_id),
- 'metadata_valid',private.a02_metadata_valid(p_version_id),'eligible',EXISTS(SELECT 1 FROM private.a02_eligible() WHERE version_id=p_version_id),
- 'events',coalesce((SELECT jsonb_agg(to_jsonb(e) ORDER BY created_at,id) FROM public.a02_editorial_events e WHERE version_id=p_version_id),'[]'));
-END $$;
 
-CREATE OR REPLACE FUNCTION public.a02_registry_workspace() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-BEGIN
- PERFORM private.a02_super();
- RETURN jsonb_build_object('sources',coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY code) FROM public.a02_sources s),'[]'),
- 'taxonomies',coalesce((SELECT jsonb_agg(to_jsonb(t) ORDER BY code) FROM public.a02_taxonomy_versions t),'[]'),
- 'nodes',coalesce((SELECT jsonb_agg(to_jsonb(n) ORDER BY taxonomy_id,dimension,code) FROM public.a02_taxonomy_nodes n),'[]'),
- 'blueprints',coalesce((SELECT jsonb_agg(to_jsonb(b) ORDER BY code,version) FROM public.a02_blueprints b),'[]'),
- 'subscriptions',coalesce((SELECT jsonb_agg(to_jsonb(s) ORDER BY updated_at DESC) FROM public.a02_subscriptions s),'[]'),
- 'subscription_requests',coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY created_at DESC) FROM public.a02_subscription_requests r),'[]'));
-END $$;
+
+
+
+
+
 
 CREATE OR REPLACE FUNCTION private.learning_subscribed(p_user uuid,p_school uuid DEFAULT NULL) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -9292,6 +8923,78 @@ BEGIN
   );
 END $$;
 
+
+
+
+
+-- ACL gamification umum (sinkron dengan migration-gamification-common.sql): helper privat
+-- tidak boleh dipanggil klien; RPC publik hanya untuk authenticated.
+REVOKE ALL ON FUNCTION
+  private.gamification_grade_frozen(jsonb, jsonb),
+  private.gamification_payload_is_valid_frozen(jsonb, jsonb)
+FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON FUNCTION
+  public.get_gamification_questions(uuid, integer, text, text, text, boolean),
+  public.submit_gamification_attempt(uuid, jsonb)
+FROM PUBLIC, anon;
+
+GRANT EXECUTE ON FUNCTION
+  public.get_gamification_questions(uuid, integer, text, text, text, boolean),
+  public.submit_gamification_attempt(uuid, jsonb)
+TO authenticated;
+n lain.';
+  END IF;
+
+  -- Same transaction as grading; only the first successful submit reaches here.
+  UPDATE public.profiles
+  SET tryout_counter = COALESCE(tryout_counter, 0) + 1
+  WHERE id = v_attempt.user_id AND is_subscribed IS FALSE;
+
+  -- Recalculate once after accounting, atomically with submission.
+  IF public.get_setting('AUTO_CALC_COMPETENCY', 'SYSTEM') = '1' THEN
+    PERFORM public.recalc_student_competency(v_attempt.user_id, v_attempt.id);
+    SELECT p.school_id INTO v_school_id
+    FROM public.profiles p WHERE p.id = v_attempt.user_id;
+    IF v_school_id IS NOT NULL THEN
+      PERFORM public.recalc_school_competency(v_school_id, v_attempt.id);
+    END IF;
+  END IF;
+
+  SELECT q.subject_code
+    INTO v_subject
+  FROM public.exam_attempt_questions eaq
+  JOIN public.questions q ON q.id = eaq.question_id
+  WHERE eaq.attempt_id = v_attempt.id
+    AND q.subject_code IS NOT NULL
+  LIMIT 1;
+
+  IF v_subject IS NOT NULL THEN
+    SELECT CASE
+      WHEN us.value IS NULL OR btrim(us.value) = '' THEN NULL
+      ELSE us.value::integer
+    END
+      INTO v_overall_score
+    FROM public.user_states us
+    WHERE us.user_id = v_attempt.user_id
+      AND us."group" = 'COMPETENCY'
+      AND us.name = v_subject
+    LIMIT 1;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'attempt_id', v_attempt.id,
+    'total_questions', v_total,
+    'correct_answers', v_correct,
+    'incorrect_or_unanswered', v_total - v_correct,
+    'score', v_score,
+    'status', 'SUBMITTED',
+    'submitted_after_deadline', v_submitted_after_deadline,
+    'subject', v_subject,
+    'overall_score', v_overall_score
+  );
+END $$;
+
 CREATE OR REPLACE FUNCTION public.save_tka_answer(p_attempt_id uuid,p_question_id uuid,p_answer_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
@@ -9387,19 +9090,3 @@ BEGIN
 END;
 $$;
 
--- ACL gamification umum (sinkron dengan migration-gamification-common.sql): helper privat
--- tidak boleh dipanggil klien; RPC publik hanya untuk authenticated.
-REVOKE ALL ON FUNCTION
-  private.gamification_grade_frozen(jsonb, jsonb),
-  private.gamification_payload_is_valid_frozen(jsonb, jsonb)
-FROM PUBLIC, anon, authenticated;
-
-REVOKE ALL ON FUNCTION
-  public.get_gamification_questions(uuid, integer, text, text, text, boolean),
-  public.submit_gamification_attempt(uuid, jsonb)
-FROM PUBLIC, anon;
-
-GRANT EXECUTE ON FUNCTION
-  public.get_gamification_questions(uuid, integer, text, text, text, boolean),
-  public.submit_gamification_attempt(uuid, jsonb)
-TO authenticated;
