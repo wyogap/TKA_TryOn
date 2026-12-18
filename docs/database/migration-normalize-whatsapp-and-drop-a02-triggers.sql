@@ -8,19 +8,25 @@ IMMUTABLE
 SET search_path = pg_catalog
 AS $$
 DECLARE
+  v_trimmed text;
   v_digits text;
 BEGIN
   IF p_raw IS NULL THEN
     RETURN NULL;
   END IF;
-  v_digits := regexp_replace(btrim(p_raw), '[^0-9]', '', 'g');
+  v_trimmed := btrim(p_raw);
+  IF v_trimmed = '' THEN
+    RETURN NULL;
+  END IF;
+  IF left(v_trimmed, 1) = '+' THEN
+    RETURN v_trimmed;
+  END IF;
+  v_digits := regexp_replace(v_trimmed, '[^0-9]', '', 'g');
+  v_digits := regexp_replace(v_digits, '^0+', '');
   IF v_digits = '' THEN
     RETURN NULL;
   END IF;
-  IF left(v_digits, 1) = '0' THEN
-    v_digits := '62' || substr(v_digits, 2);
-  END IF;
-  RETURN v_digits;
+  RETURN '+62' || v_digits;
 END;
 $$;
 REVOKE ALL ON FUNCTION private.normalize_whatsapp(text) FROM PUBLIC, anon, authenticated;
@@ -41,13 +47,14 @@ BEGIN
      AND NEW.raw_user_meta_data->>'education_level' IN ('sd', 'smp', 'sma') THEN
     lvl := NEW.raw_user_meta_data->>'education_level';
   END IF;
-  INSERT INTO public.profiles (id, full_name, education_level, education_level_locked_at, whatsapp_number)
+  INSERT INTO public.profiles (id, full_name, education_level, education_level_locked_at, whatsapp_number, created_by)
   VALUES (
     NEW.id,
     coalesce(NEW.raw_user_meta_data->>'full_name', ''),
     lvl,
     CASE WHEN lvl IS NOT NULL THEN now() END,
-    wa
+    wa,
+    NEW.id
   )
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
