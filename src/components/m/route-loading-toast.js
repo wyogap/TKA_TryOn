@@ -15,6 +15,16 @@ export default function RouteLoadingToast() {
   const safetyRef = useRef(null);
 
   useEffect(() => {
+    setNavigatingTo(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (navigatingTo === null) return;
+    const timer = setTimeout(() => setNavigatingTo(null), 2000);
+    return () => clearTimeout(timer);
+  }, [navigatingTo]);
+
+  useEffect(() => {
     const clearTimers = () => {
       if (delayRef.current) clearTimeout(delayRef.current);
       if (safetyRef.current) clearTimeout(safetyRef.current);
