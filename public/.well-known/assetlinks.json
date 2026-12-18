@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls",
+      "delegate_permission/common.get_login_creds"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.temansiswa.tka",
+      "sha256_cert_fingerprints": [
+        "D2:FB:71:09:35:3D:A5:58:65:B9:78:65:83:DC:06:BB:34:C7:7E:88:56:D4:C6:12:06:8B:D4:DC:62:63:34:95",
+        "6A:FC:0E:F9:68:7B:E5:14:D1:EB:C0:3D:3C:98:1A:7F:F2:A9:25:E9:EE:1A:43:37:3C:52:7C:A2:41:1E:84:98",
+        "F4:0C:19:1B:EA:04:37:FC:26:39:73:29:4D:D2:CB:EE:4E:79:C3:95:E7:B7:71:F7:49:98:55:E1:7F:5C:3B:1C"
+      ]
+    }
+  }
+]
