@@ -630,8 +630,8 @@ DECLARE lvl text; wa text;
 BEGIN
  wa:=private.normalize_whatsapp(NEW.raw_user_meta_data->>'whatsapp_number');
  IF NEW.raw_user_meta_data->>'registration_method' IN('independent','school') AND NEW.raw_user_meta_data->>'education_level' IN('sd','smp','sma') THEN lvl:=NEW.raw_user_meta_data->>'education_level'; END IF;
- INSERT INTO public.profiles(id,full_name,education_level,education_level_locked_at,whatsapp_number)
- VALUES(NEW.id,coalesce(NEW.raw_user_meta_data->>'full_name',''),lvl,CASE WHEN lvl IS NOT NULL THEN now() END,wa) ON CONFLICT(id) DO NOTHING;
+ INSERT INTO public.profiles(id,full_name,education_level,education_level_locked_at,wa_number,created_by)
+ VALUES(NEW.id,coalesce(NEW.raw_user_meta_data->>'full_name',''),lvl,CASE WHEN lvl IS NOT NULL THEN now() END,wa,NEW.id) ON CONFLICT(id) DO NOTHING;
  RETURN NEW;
 END $$;
 
