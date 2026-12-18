@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, PawPrint } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { buildSubjectScores, weakTopicsWithFallback } from "@/lib/m/student-data.mjs";
 import { PRELOAD_KEYS, getPreload, loadCached } from "@/lib/m/preload.mjs";
@@ -12,7 +12,7 @@ import { Card, Notice, SectionTitle, Toast } from "@/components/m/ui";
 // Sementara memakai halaman web yang sudah ada; layar mobile native menyusul bertahap.
 const GAMES = [
   { href: "/m/peta", title: "🗺️ Petualangan Peta", text: "Jelajahi pulau materi.", className: "col-span-2 from-[#2563eb] via-[#3b4cca] to-[#5b21b6] shadow-lg shadow-indigo-900/20" },
-  { href: "/m/sahabat", title: "🐾 Sahabat Virtual", text: "Rawat sahabat belajarmu.", className: "from-[#1d8a78] via-[#1b8d63] to-[#15803d] shadow-lg shadow-emerald-950/20" },
+  { href: "/m/sahabat", icon: <PawPrint size={16} className="inline-block text-white" aria-hidden="true" />, title: "Sahabat Virtual", text: "Rawat sahabat belajarmu.", className: "from-[#1d8a78] via-[#1b8d63] to-[#15803d] shadow-lg shadow-emerald-950/20" },
   { href: "/m/boss", title: "👹 Boss Fight", text: "Learn. Battle. Level up.", className: "from-[#f97316] via-[#dc2626] to-[#581c87] shadow-lg shadow-rose-950/25" },
 ];
 
@@ -140,7 +140,10 @@ export default function MobileActivity() {
         <div className="grid grid-cols-2 gap-3">
           {GAMES.map((game) => (
             <Link key={game.href} href={game.href} className={`rounded-3xl bg-gradient-to-br p-4 text-white ${game.className}`}>
-              <p className="text-sm font-extrabold">{game.title}</p>
+              <p className="flex items-center gap-1.5 text-sm font-extrabold">
+                {game.icon}
+                <span>{game.title}</span>
+              </p>
               <p className="text-xs text-white/90">{game.text}</p>
             </Link>
           ))}
