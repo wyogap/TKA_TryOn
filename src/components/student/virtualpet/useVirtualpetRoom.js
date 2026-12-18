@@ -46,6 +46,7 @@ export default function useVirtualpetRoom() {
         return response;
       },
       actions: { bootstrap: bootstrapVirtualpet, settings: settingsVirtualpet, adopt: adoptVirtualpet, feed: feedVirtualpet, start: startVirtualpet, finish: finishVirtualpet },
+      rpc: (act, pl) => supabase.rpc("virtualpet", { p_action: act, p_payload: pl }),
       onIdentityChange: invalidate,
     });
     return new Promise(resolve => {

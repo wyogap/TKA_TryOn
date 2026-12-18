@@ -56,7 +56,20 @@ const source = readFileSync(new URL('../src/components/student/mapadventure/useM
 const compiled = transformSync(source, { filename: 'useMapAdventure.js', jsc: { parser: { syntax: 'ecmascript' }, target: 'es2022' }, module: { type: 'commonjs' } });
 const mod = { exports: {} };
 new Function('require', 'module', 'exports', compiled.code)(name => {
-  if (name === '@/lib/supabase') return { supabase: { auth } };
+  if (name === '@/lib/supabase') return { supabase: { auth,
+    // Jalur RPC langsung (p_action/p_payload) menggantikan bridge; dispatcher meniru kontrak
+    // fungsi public.mapadventure di database dengan memanggil action modul yang sama.
+    rpc: async (_fn, params) => {
+      const actionNames = { bootstrap: 'bootstrapMapadventure', settings: 'settingsMapadventure', material: 'materialMapadventure',
+        read_complete: 'readCompleteMapadventure', start: 'startMapadventure', answer: 'answerMapadventure', timeout: 'timeoutMapadventure',
+        next: 'nextMapadventure', previous: 'previousMapadventure', use_tool: 'useToolMapadventure', buy: 'buyMapadventure',
+        complete_node: 'mapadventure_complete_node', complete_island: 'mapadventure_complete_island', gacha: 'mapadventure_open_gatcha' };
+      const action = actions[actionNames[params.p_action]];
+      if (!action) return { data: null, error: { message: `Unknown action ${params.p_action}` } };
+      const result = await action(params.p_payload, session?.user?.id);
+      return { data: result.data, error: result.ok ? null : { message: result.error || 'Gagal.' } };
+    },
+  } };
   if (name === '@/app/actions/mapadventure') return actions;
   if (name === '@/lib/student/mapadventure-client') return client;
   return require(name);

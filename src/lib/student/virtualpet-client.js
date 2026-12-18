@@ -117,7 +117,7 @@ export function virtualpetReviewRecords(review = []) {
   });
 }
 
-export function createVirtualpetClient({ getSession, actions, fetcher = fetch, onIdentityChange = () => {} }) {
+export function createVirtualpetClient({ getSession, actions, rpc = null, fetcher = fetch, onIdentityChange = () => {} }) {
   let busy = false;
   let owner = null;
   const changed = () => Object.assign(new Error("Akun berubah. Muat ulang VirtualPet."), { code: "ACCOUNT_CHANGED" });
@@ -133,6 +133,14 @@ export function createVirtualpetClient({ getSession, actions, fetcher = fetch, o
       }
       const userId = session.user.id;
       if (owner && owner !== userId) { onIdentityChange(); throw changed(); }
+      if (rpc) {
+        const { data: rpcData, error: rpcError } = await rpc(action, payload);
+        if (rpcError) throw new Error(rpcError.message || "Perintah VirtualPet gagal.");
+        const current = await getSession();
+        if (current.data?.session?.user?.id !== userId) { onIdentityChange(); throw changed(); }
+        owner = userId;
+        return rpcData;
+      }
       const bridge = await fetcher("/api/virtualpet/session", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
       const body = await bridge.json();
       if (!bridge.ok) throw new Error("Gagal memperbarui sesi VirtualPet. Silakan coba lagi.");
