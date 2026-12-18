@@ -1,4 +1,4 @@
-import { markCacheLoaded } from "../student/competency-session.mjs";
+import { markCacheLoaded, shouldSkipWeakCompetencyLoad } from "../student/competency-session.mjs";
 
 // Cache RAM kecil untuk pre-load data halaman /m dari Beranda (stale-while-revalidate).
 // In-memory saja: cukup selama sesi SPA/Capacitor hidup; halaman tujuan tetap revalidasi ke server.
@@ -62,7 +62,9 @@ export function beginLoad(key, loader) {
  */
 export async function loadCached(key, loader, maxAgeMs = DEFAULT_MAX_AGE_MS) {
   const cached = getPreload(key, maxAgeMs);
-  if (cached !== null) return { data: cached, error: null };
+  if (cached !== null && (key !== PRELOAD_KEYS.weakCompetency || shouldSkipWeakCompetencyLoad(maxAgeMs))) {
+    return { data: cached, error: null };
+  }
   const inflight = pending.get(key);
   if (inflight) return inflight;
   return beginLoad(key, loader);

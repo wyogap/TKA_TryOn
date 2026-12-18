@@ -598,9 +598,46 @@ BEGIN
  RETURN NULL;
 END $$;
 
+CREATE OR REPLACE FUNCTION private.a02_actor(p_permission text DEFAULT NULL) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND account_status='active') THEN
+ RAISE EXCEPTION 'A02_AUTH_REQUIRED' USING ERRCODE='42501'; END IF;
+ IF p_permission IS NOT NULL AND NOT private.has_admin_permission(p_permission) THEN RAISE EXCEPTION 'A02_PERMISSION_REQUIRED' USING ERRCODE='42501'; END IF;
+ RETURN auth.uid();
+END $$;
 
+CREATE OR REPLACE FUNCTION private.a02_whatsapp(p_number text) RETURNS text LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
+DECLARE n text;
+BEGIN
+ IF p_number IS NULL OR p_number !~ '^[+0-9 ()-]+$' THEN RAISE EXCEPTION 'A02_INVALID_WHATSAPP' USING ERRCODE='22023'; END IF;
+ n:=regexp_replace(p_number,'[ ()-]','','g');
+ IF n ~ '^08' THEN n:='+62'||substr(n,2); ELSIF n ~ '^628' THEN n:='+'||n; END IF;
+ IF n !~ '^\+628[1-9][0-9]{7,10}$' THEN RAISE EXCEPTION 'A02_INVALID_WHATSAPP' USING ERRCODE='22023'; END IF;
+ RETURN n;
+END $$;
 
-
+-- Guard metadata soal/stimulus yang sudah dibekukan versi terpublikasinya (dipakai trigger 03).
+CREATE OR REPLACE FUNCTION private.a02_freeze_shared() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE frozen boolean;
+BEGIN
+ IF TG_TABLE_NAME='questions' THEN
+  IF current_setting('app.allow_import_update', true)='1' AND TG_OP='UPDATE' THEN
+   RETURN NEW;
+  END IF;
+  SELECT EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=OLD.id AND
+  (v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions aq WHERE aq.question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions sq WHERE sq.question_version_id=v.id))) INTO frozen;
+  IF frozen AND (TG_OP='DELETE' OR (to_jsonb(NEW)-ARRAY['question_status','updated_at']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['question_status','updated_at'])) THEN RAISE EXCEPTION 'A02_SHARED_METADATA_FROZEN'; END IF;
+ ELSE
+  IF current_setting('app.allow_stimulus_edit', true)='1' AND TG_OP='UPDATE' THEN
+   RETURN NEW;
+  END IF;
+  SELECT EXISTS(SELECT 1 FROM public.question_versions v WHERE v.stimulus_id=OLD.id AND
+  (v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions aq WHERE aq.question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions sq WHERE sq.question_version_id=v.id))) INTO frozen;
+  IF frozen THEN RAISE EXCEPTION 'A02_STIMULUS_FROZEN'; END IF;
+ END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END $$;
 
 
 
@@ -8943,57 +8980,6 @@ GRANT EXECUTE ON FUNCTION
   public.get_gamification_questions(uuid, integer, text, text, text, boolean),
   public.submit_gamification_attempt(uuid, jsonb)
 TO authenticated;
-n lain.';
-  END IF;
-
-  -- Same transaction as grading; only the first successful submit reaches here.
-  UPDATE public.profiles
-  SET tryout_counter = COALESCE(tryout_counter, 0) + 1
-  WHERE id = v_attempt.user_id AND is_subscribed IS FALSE;
-
-  -- Recalculate once after accounting, atomically with submission.
-  IF public.get_setting('AUTO_CALC_COMPETENCY', 'SYSTEM') = '1' THEN
-    PERFORM public.recalc_student_competency(v_attempt.user_id, v_attempt.id);
-    SELECT p.school_id INTO v_school_id
-    FROM public.profiles p WHERE p.id = v_attempt.user_id;
-    IF v_school_id IS NOT NULL THEN
-      PERFORM public.recalc_school_competency(v_school_id, v_attempt.id);
-    END IF;
-  END IF;
-
-  SELECT q.subject_code
-    INTO v_subject
-  FROM public.exam_attempt_questions eaq
-  JOIN public.questions q ON q.id = eaq.question_id
-  WHERE eaq.attempt_id = v_attempt.id
-    AND q.subject_code IS NOT NULL
-  LIMIT 1;
-
-  IF v_subject IS NOT NULL THEN
-    SELECT CASE
-      WHEN us.value IS NULL OR btrim(us.value) = '' THEN NULL
-      ELSE us.value::integer
-    END
-      INTO v_overall_score
-    FROM public.user_states us
-    WHERE us.user_id = v_attempt.user_id
-      AND us."group" = 'COMPETENCY'
-      AND us.name = v_subject
-    LIMIT 1;
-  END IF;
-
-  RETURN jsonb_build_object(
-    'attempt_id', v_attempt.id,
-    'total_questions', v_total,
-    'correct_answers', v_correct,
-    'incorrect_or_unanswered', v_total - v_correct,
-    'score', v_score,
-    'status', 'SUBMITTED',
-    'submitted_after_deadline', v_submitted_after_deadline,
-    'subject', v_subject,
-    'overall_score', v_overall_score
-  );
-END $$;
 
 CREATE OR REPLACE FUNCTION public.save_tka_answer(p_attempt_id uuid,p_question_id uuid,p_answer_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
