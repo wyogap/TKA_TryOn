@@ -17,6 +17,15 @@ const nextConfig = {
     },
   },
 
+  async rewrites() {
+    return [
+      {
+        source: "/.well-known/assetlinks.json",
+        destination: "/assetlinks.json",
+      },
+    ];
+  },
+
   async headers() {
     return [
       {
