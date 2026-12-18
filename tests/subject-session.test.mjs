@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -37,7 +36,7 @@ test('duplicate active-attempt index error explains the game-session collision a
 });
 
 test('migration converges the active-attempt index to the canonical GAMIFICATION-excluded state', async () => {
-  const sql = readConsolidatedSql();
+  const sql = await readFile(new URL('../docs/database/migration-active-index-exclude-gamification.sql', import.meta.url), 'utf8');
   // Target kanonik: satu-satunya pengecualian berbasis attempt_type (menutup BOSSFIGHT,
   // VIRTUALPET, MAPADVENTURE, dan app game lain), bukan daftar nama gamification_app.
   assert.match(sql, /attempt_type IS DISTINCT FROM ''GAMIFICATION''::text/);
@@ -70,13 +69,13 @@ test('both entry pages stop before navigation/storage on conflicts and display e
 //disabled because the migration is already applied
 // test('SQL retains unique indexes, serializes starts and guards same-type resume against legacy game links', async () => {
 //   const read = name => readFile(new URL(`../docs/database/${name}`, import.meta.url), 'utf8');
-//   const helper = readConsolidatedSql();
+//   const helper = await read('migration-subject-session-conflict.sql');
 //   assert.doesNotMatch(helper, /DROP\s+(?:INDEX|CONSTRAINT|TABLE)|DELETE FROM/i);
 //   assert.match(helper, /NOT game AND a.attempt_type='TRYOUT'/);
 //   assert.match(helper, /a.duration_minutes>0/);
 //   assert.match(helper, /FOR UPDATE/);
 //   for (const name of ['bossfight', 'virtualpet', 'mapadventure']) assert.ok(helper.includes(`private.${name}_sessions`));
-//   for (const name of ['02-functions.sql', '02-functions.sql']) {
+//   for (const name of ['migration-start-tka-tryout.sql', 'migration-start-student-exercise.sql']) {
 //     const sql = await read(name);
 //     assert.match(sql, /private.subject_session_conflict\(u,g,subj\)/);
 //     assert.match(sql, /AND NOT private.is_game_exam_attempt\(id\)/);

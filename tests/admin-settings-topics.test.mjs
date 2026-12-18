@@ -1,3 +1,4 @@
+import { createPglite } from './helpers/pglite.mjs';
 import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -87,7 +88,7 @@ const cached='C:/Users/Yoga 7/AppData/Local/npm-cache/_npx/5451a941ffe99421/node
 if(!engine && existsSync(cached)) engine=pathToFileURL(cached).href;
 test('PGlite: actual SQL CRUD, authorization, data types, pagination, retained topic fields and DB sanitization', {skip: !engine && 'Set ADMIN_MASTER_PGLITE_MODULE to a local PGlite module'}, async t => {
   const {PGlite}=await import(engine.startsWith('file:')?engine:pathToFileURL(engine).href);
-  const db=new PGlite(); t.after(()=>db.close());
+  const db=await createPglite(); t.after(()=>db.close());
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA auth; CREATE SCHEMA private;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT nullif(current_setting('test.uid',true),'')::uuid $$;
     CREATE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql STABLE AS $$ SELECT coalesce(current_setting('test.admin',true),'false')='true' $$;

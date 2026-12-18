@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,7 +28,7 @@ test('kategori unik, maksimal empat dan kunci harus anggota kategori',()=>{
  assert.throws(()=>normalizeBankPayload({...p,category_items:[{item_text:'x',correct_category:'Lain'}]}),/kunci/);
 });
 test('backend menerapkan ADMIN, concurrency, workflow dan soft archive',()=>{
- const sql=readConsolidatedSql();
+ const sql=readFileSync(new URL('../docs/database/migration-admin-question-bank.sql',import.meta.url),'utf8');
  for(const marker of ["pr.account_type='ADMIN'","bank_question.question_status<>'ARCHIVED'",'FOR UPDATE',"ERRCODE='40001'",'public.save_question_revision','public.archive_question','public.review_question_version','REVOKE ALL ON FUNCTION','before_metadata','public.question_import_batches','import_batch.batch_code']) assert.ok(sql.includes(marker),marker);
  // SQL aliases must not shadow the PL/pgSQL q row or v UUID variables.
  assert.doesNotMatch(sql,/FROM public\.questions q\b|\) v ON true/);
@@ -43,7 +42,7 @@ test('backend menerapkan ADMIN, concurrency, workflow dan soft archive',()=>{
 test('mapel referensial: nama input dibuang, RPC lookup aktif sesuai jenjang',()=>{
  assert.equal(normalizeBankPayload({...base(),subject_name:'Nama palsu'}).subject_name,undefined);
  assert.throws(()=>normalizeBankPayload({...base(),subject_code:' '}),/kode mapel/);
- const sql=readConsolidatedSql();
+ const sql=readFileSync(new URL('../docs/database/migration-admin-question-bank.sql',import.meta.url),'utf8');
  assert.match(sql,/SELECT s\.\* INTO STRICT subject FROM public\.subjects s/);
  assert.match(sql,/s\.education_level_id=p->>'education_level_id' AND s\.is_active/);
  assert.match(sql,/FOR SHARE/);

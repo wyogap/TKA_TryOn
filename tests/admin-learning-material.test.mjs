@@ -1,3 +1,4 @@
+import { createPglite } from './helpers/pglite.mjs';
 import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -87,7 +88,7 @@ test('literal plain-text fallback preserves lines and never interprets entity te
 });
 
 test('PGlite: exact SQL URL/escaping/tokenizer parity and stored image roundtrip', async t => {
-  const db = new PGlite();
+  const db = await createPglite();
   t.after(() => db.close());
   await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE SCHEMA private; CREATE SCHEMA auth;
     CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT '00000000-0000-0000-0000-000000000001'::uuid $$;

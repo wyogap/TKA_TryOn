@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -46,7 +45,7 @@ test('invalid schedule, elapsed deadline, and invalid counts rejected', () => {
 test('missing deployment and conflict errors are actionable', () => {
   for (const code of ['PGRST202', '42P01', '42883']) {
     const message = tryoutError({ code });
-    for (const text of ['administrator', 'public.tryouts', '01-schema.sql', '02-functions.sql', 'database baru', 'tryout_participants', 'jangan menjalankan ulang']) assert.ok(message.includes(text), text);
+    for (const text of ['administrator', 'public.tryouts', 'migration-create-assignments-tryouts.sql', 'migration-school-tryouts.sql', 'database baru', 'tryout_participants', 'jangan menjalankan ulang']) assert.ok(message.includes(text), text);
     assert.doesNotMatch(message, /source|in_place|reconciliation/);
   }
   assert.match(tryoutError({ code: '40001' }), /buka ulang Detail/);

@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -28,7 +27,7 @@ test("sesi latihan memakai jalur adaptif, resume, dan tugas sekolah", async () =
 test("paket langganan menyatu di dashboard siswa tanpa kuota trial", async () => {
   const [student, migration] = await Promise.all([
     read("src/app/student/page.js"),
-    readConsolidatedSql(),
+    read("docs/database/migration-stage-9-unrestricted-learning.sql"),
   ]);
   assert.match(student, /export function SubscriptionPlans/);
   // Aktivasi paket lewat WhatsApp (settings), bukan tautan /register.
@@ -39,7 +38,7 @@ test("paket langganan menyatu di dashboard siswa tanpa kuota trial", async () =>
 });
 
 test("migrasi akses tetap mempertahankan keamanan fungsi dan engine assignment privat", async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-stage-9-unrestricted-learning.sql");
   assert.match(sql, /pg_advisory_xact_lock/);
   assert.match(sql, /REVOKE ALL ON FUNCTION/);
   assert.match(sql, /GRANT EXECUTE/);

@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -268,16 +267,16 @@ test('BossFight local-answers migration: refill, batch finish, idempotent replay
     INSERT INTO question_options SELECT id,'B','correct',2,true FROM question_versions;
   `);
   await db.exec("ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_subscribed boolean DEFAULT false; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tryout_counter integer DEFAULT 0; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS gamification_counter integer DEFAULT 0;");
-  const stage1 = readConsolidatedSql();
+  const stage1 = read('docs/database/migration-stage-1.sql');
   await db.exec(stage1.slice(stage1.indexOf('CREATE OR REPLACE FUNCTION private.exam_answer_payload_is_valid'), stage1.indexOf('REVOKE ALL ON FUNCTION private.exam_answer_payload_is_valid')));
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
+  await db.exec(read('docs/database/migration-category-answer-case-insensitive.sql'));
+  await db.exec(read('docs/database/migration-create-settings-table.sql'));
+  await db.exec(read('docs/database/migration-auto-calc-competency.sql'));
   await db.exec("UPDATE public.settings SET value='0'");
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  const local = readConsolidatedSql();
+  await db.exec(read('docs/database/migration-gamification-common.sql'));
+  await db.exec(read('docs/database/migration_generic_exam_attempt.sql'));
+  await db.exec(read('docs/database/migration-bossfight.sql'));
+  const local = read('docs/database/migration-bossfight-local-answers.sql');
   await db.exec(local);
   await db.exec(local); // repeatable: redeploy tidak mengubah state
   const uid = '11111111-1111-1111-1111-111111111111';

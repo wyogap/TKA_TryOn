@@ -280,6 +280,7 @@ function load(path) {
     if (name === '@/components/student/gamification-quiz-modal') return load('src/components/student/gamification-quiz-modal.jsx');
     if (name === '@/components/student/gamification-review-modal') return load('src/components/student/gamification-review-modal.jsx');
     if (name === '@/lib/use-back-navigation-lock') return { useBackNavigationLock: () => {} };
+    if (name === '@/lib/student/competency-session') return { markRefreshCache: () => {}, markCacheLoaded: () => {}, shouldSkipWeakCompetencyLoad: () => false, saveSubjectOverallScore: () => {}, getSubjectOverallScore: () => null };
     if (name === '@/lib/student/bossfight-client') return { categoryOptions: items => items[0].category_label.split('/').map(s => s.trim()) };
     if (name === 'framer-motion') return { motion: new Proxy({}, { get: (_target, key) => key }) };
     if (name === '@/components/learning-material') return { __esModule: true, default: ({ value }) => h('div', { className: 'material-content' }, value) };

@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -25,7 +24,7 @@ test("PGlite actual trigger: valid, mismatch, null, partial update and legacy pr
     INSERT INTO school_types VALUES ('SD01', ' SD '), ('SMP01', 'smp');
     INSERT INTO schools VALUES ('00000000-0000-0000-0000-000000000001', 'SD01');
     INSERT INTO profiles VALUES (9, 'smp', '00000000-0000-0000-0000-000000000001', 'legacy');`);
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-admin-profile-school.sql");
   await db.exec(sql); await db.exec(sql);
   await db.exec(`INSERT INTO profiles VALUES (1, 'sd', '00000000-0000-0000-0000-000000000001', 'valid');
     INSERT INTO profiles VALUES (2, NULL, NULL, 'unlinked');
@@ -118,7 +117,7 @@ test("UI wiring preserves existing value, guards races and exposes native keyboa
 });
 
 test("SQL guard protects effective row for partial RPC saves without new roles/RLS", async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-admin-profile-school.sql");
   assert.match(sql, /private\.is_super_admin\(\)/);
   assert.match(sql, /NEW\.school_id IS NULL THEN RETURN NEW/);
   assert.match(sql, /NEW\.school_id IS NOT DISTINCT FROM OLD\.school_id/);

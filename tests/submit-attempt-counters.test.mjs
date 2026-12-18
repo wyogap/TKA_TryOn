@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -6,14 +5,14 @@ import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const sql = name => readFile(new URL(`../docs/database/${name}`, import.meta.url), 'utf8');
-const specs = [['02-functions.sql', 'submit_tka_attempt'], ['02-functions.sql', 'submit_exam_attempt'], ['02-functions.sql', 'submit_exercise_attempt'], ['02-functions.sql', 'submit_gamification_attempt']];
+const specs = [['migration-start-tka-tryout.sql', 'submit_tka_attempt'], ['migration_generic_exam_attempt.sql', 'submit_exam_attempt'], ['migration-start-student-exercise.sql', 'submit_exercise_attempt'], ['migration-gamification-common.sql', 'submit_gamification_attempt']];
 function body(source, name) {
   source = source.replace(/\r\n/g, '\n');
   return [...source.matchAll(new RegExp(`CREATE OR REPLACE FUNCTION public\\.${name}\\([\\s\\S]*?\\n(?:END \\$\\$;|\\$function\\$;|\\$\\$;)`, 'g'))].at(-1)[0];
 }
 
 test('additive migration mirrors canonical submit bodies exactly', async () => {
-  const additive = await sql('02-functions.sql');
+  const additive = await sql('migration-submit-attempt-counters.sql');
   for (const [file, name] of specs) assert.equal(body(additive, name), body(await sql(file), name));
   assert.doesNotMatch(additive, /(?:GRANT|REVOKE|DROP FUNCTION|RENAME)/);
   assert.doesNotMatch(body(additive, 'submit_exam_attempt'), /UPDATE public\.profiles|SET tryout_counter|SET gamification_counter/);
@@ -47,13 +46,13 @@ test('disposable PostgreSQL: actual four submit RPCs and transactional counters'
     INSERT INTO questions VALUES('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','PG_TUNGGAL','PUBLISHED','sd');
     INSERT INTO question_versions VALUES('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','PUBLISHED',1);
   `);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
+  await db.exec(await sql('migration-create-settings-table.sql'));
+  await db.exec(await sql('migration-auto-calc-competency.sql'));
   await db.exec("UPDATE settings SET value='0'");
   // Use the LAST tryout definition, not the superseded one earlier in that file.
-  const tryout = await sql('02-functions.sql');
+  const tryout = await sql('migration-start-tka-tryout.sql');
   await db.exec(body(tryout.slice(tryout.lastIndexOf('CREATE OR REPLACE FUNCTION public.submit_tka_attempt')), 'submit_tka_attempt'));
-  const migration = await sql('02-functions.sql');
+  const migration = await sql('migration-submit-attempt-counters.sql');
   await db.exec(migration);
   await db.exec(migration);
   await db.exec(`

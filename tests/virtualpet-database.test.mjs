@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -48,22 +47,22 @@ test('VirtualPet PostgreSQL integration: actual migrations, RPC, grading and gua
   `);
   // Account fields required by shared submit counter contract.
   await db.exec("ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_subscribed boolean DEFAULT false; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tryout_counter integer DEFAULT 0; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS gamification_counter integer DEFAULT 0;");
-  await execConsolidatedSql(db);
-  const stage1 = await sql('02-functions.sql');
+  await db.exec(await sql('migration-gamification-foundation.sql'));
+  const stage1 = await sql('migration-stage-1.sql');
   await db.exec(stage1.slice(stage1.indexOf('CREATE OR REPLACE FUNCTION private.exam_answer_payload_is_valid'), stage1.indexOf('REVOKE ALL ON FUNCTION private.exam_answer_payload_is_valid')));
-  await execConsolidatedSql(db);
+  await db.exec(await sql('migration-category-answer-case-insensitive.sql'));
   // Real settings reader; disable auto recalc in game-only fixtures.
-  await db.exec(readConsolidatedSql());
-  await db.exec(readConsolidatedSql());
+  await db.exec(await readFile(new URL('../docs/database/migration-create-settings-table.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../docs/database/migration-auto-calc-competency.sql', import.meta.url), 'utf8'));
   await db.exec("UPDATE public.settings SET value='0'");
 
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  const migration = await sql('02-functions.sql');
+  await db.exec(await sql('migration-gamification-common.sql'));
+  await db.exec(await sql('migration-bossfight.sql'));
+  const migration = await sql('migration-virtualpet.sql');
   await db.exec(migration);
   await db.exec(migration);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
+  await db.exec(await sql('migration_generic_exam_attempt.sql'));
+  await db.exec(await sql('migration_generic_exam_attempt.sql'));
   const user = id => db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [id]);
   const rpc = async (action, payload = {}) => (await db.query('SELECT public.virtualpet($1,$2::jsonb) data', [action, JSON.stringify(payload)])).rows[0].data;
   const count = async table => Number((await db.query(`SELECT count(*) n FROM ${table}`)).rows[0].n);
@@ -420,7 +419,7 @@ test('VirtualPet PostgreSQL integration: actual migrations, RPC, grading and gua
 
   await t.test('local-answers upgrade strips active keys, adds authoritative review, and is repeatable', async () => {
     // Jalankan migrasi SQL aktual dua kali: additive dan repeatable (CREATE OR REPLACE saja).
-    const upgrade = async () => db.exec(await sql('02-functions.sql'));
+    const upgrade = async () => db.exec(await sql('migration-virtualpet-local-answers.sql'));
     await upgrade(); await upgrade();
     await bank(5);
     const s = await start('KUIZ');

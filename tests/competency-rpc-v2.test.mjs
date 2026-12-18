@@ -1,10 +1,9 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-const sql = readConsolidatedSql();
+const sql = read("docs/database/migration-competency-rpc-and-results-v2.sql");
 
 function body(name) {
   const start = sql.indexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);

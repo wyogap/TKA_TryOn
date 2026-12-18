@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -44,7 +43,7 @@ test('mode semua mengirim limit server 500, ringkas/badge tetap, reset dan akses
 });
 
 test('migrasi app mempertahankan query terbatas di server, ownership, signature dan ACL', async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read('docs/database/migration-student-history-app.sql');
   for (const fragment of ['BEGIN;', 'CREATE OR REPLACE FUNCTION public.get_student_history("p_limit" integer DEFAULT 10, "p_type" text DEFAULT NULL)', 'a.gamification_app AS app', 'WHERE a.user_id = v_user_id', 'LIMIT NULLIF("p_limit", 0)', 'ORDER BY a.started_at DESC, a.id DESC', 'SECURITY DEFINER', 'SET search_path = pg_catalog', "NOTIFY pgrst, 'reload schema';", 'COMMIT;']) assert.ok(sql.includes(fragment), fragment);
   assert.doesNotMatch(sql, /DROP FUNCTION|GRANT |REVOKE |ALTER TABLE/);
 });
@@ -63,7 +62,7 @@ test('riwayat hanya menampilkan exam_attempt berstatus SUBMITTED atau EXPIRED di
     ['1', '3', '5', '6'],
   );
 
-  const sql = readConsolidatedSql();
+  const sql = await read('docs/database/migration-student-history-status-filter.sql');
   for (const fragment of [
     'BEGIN;',
     'CREATE OR REPLACE FUNCTION public.get_student_history("p_limit" integer DEFAULT 10, "p_type" text DEFAULT NULL)',

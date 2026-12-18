@@ -1,9 +1,8 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-const sql = readConsolidatedSql();
+const sql = readFileSync(new URL('../docs/database/migration-create-assignments-tryouts.sql', import.meta.url), 'utf8');
 let engine = process.env.ASSIGNMENTS_PGLITE_MODULE;
 if (!engine) { try { engine = import.meta.resolve('@electric-sql/pglite'); } catch {} }
 const cached = 'C:/Users/Yoga 7/AppData/Local/npm-cache/_npx/5451a941ffe99421/node_modules/@electric-sql/pglite/dist/index.js';
@@ -137,7 +136,7 @@ test('PGlite: benturan setiap tabel rollback utuh, dan rerun ditolak tanpa perub
   assert.deepEqual((await db.query('SELECT * FROM tryouts')).rows,saved);
 });
 
-const dashboardSql=readConsolidatedSql().replaceAll('\r\n','\n');
+const dashboardSql=readFileSync(new URL('../docs/database/migration-mstudent-dashboard.sql',import.meta.url),'utf8').replaceAll('\r\n','\n');
 const liveDashboardSql=dashboardSql.slice(dashboardSql.indexOf('CREATE OR REPLACE FUNCTION public.get_mstudent_actions'),dashboardSql.indexOf('$function$;',dashboardSql.indexOf('CREATE OR REPLACE FUNCTION public.get_mstudent_actions'))+11);
 async function dashboardFixture(db, definition=liveDashboardSql) {
   await db.exec(`CREATE SCHEMA auth;

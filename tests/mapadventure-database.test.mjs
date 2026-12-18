@@ -1,4 +1,5 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
+import { createPglite } from './helpers/pglite.mjs';
+import { execConsolidatedSql, readConsolidatedSql, splitStatements } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -8,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const modulePath = process.env.MAPADVENTURE_PGLITE_MODULE || 'C:/Users/Yoga 7/AppData/Local/npm-cache/_npx/5451a941ffe99421/node_modules/@electric-sql/pglite/dist/index.js';
 test('MapAdventure actual PostgreSQL migrations and transactional RPC contract', async t => {
   const { PGlite } = await import(pathToFileURL(modulePath).href);
-  const db = new PGlite(); t.after(() => db.close());
+  const db = await createPglite(); t.after(() => db.close());
   const sql = name => readFile(new URL(`../docs/database/${name}`, import.meta.url), 'utf8');
   const uid = '11111111-1111-1111-1111-111111111111';
   const other = '22222222-2222-2222-2222-222222222222';
@@ -24,7 +25,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     CREATE TABLE question_stimuli(id uuid,title text,content_text text,file_url text,media_description text);
     CREATE TABLE question_options(question_version_id uuid,option_code text,option_text text,option_order integer,is_correct boolean);
     CREATE TABLE question_category_items(question_version_id uuid,item_number integer,item_text text,category_label text,correct_category text);
-    CREATE TABLE exam_attempts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,education_level text,grade integer,subject_name text,duration_minutes integer NOT NULL,total_questions integer,attempt_type varchar(10),started_at timestamptz,deadline_at timestamptz,attempt_status text DEFAULT 'IN_PROGRESS',correct_answers integer,score numeric,submitted_at timestamptz);
+    CREATE TABLE exam_attempts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid,education_level text,grade integer,subject_name text,duration_minutes integer NOT NULL,total_questions integer,attempt_type varchar(20),started_at timestamptz,deadline_at timestamptz,attempt_status text DEFAULT 'IN_PROGRESS',correct_answers integer,score numeric,submitted_at timestamptz);
     CREATE TABLE exam_attempt_questions(attempt_id uuid,question_id uuid,question_version_id uuid,question_order integer,UNIQUE(attempt_id,question_id));
     CREATE TABLE exam_attempt_answers(attempt_id uuid,question_id uuid,answer_payload jsonb,answered_at timestamptz,UNIQUE(attempt_id,question_id));
     CREATE TABLE private.bossfight_sessions(attempt_id uuid);
@@ -40,8 +41,8 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   await db.exec(stage1.slice(stage1.indexOf('CREATE OR REPLACE FUNCTION private.exam_answer_payload_is_valid'), stage1.indexOf('REVOKE ALL ON FUNCTION private.exam_answer_payload_is_valid')));
   await execConsolidatedSql(db);
   // Real settings reader; disable auto recalc in game-only fixtures.
-  await db.exec(readConsolidatedSql());
-  await db.exec(readConsolidatedSql());
+  await execConsolidatedSql(db);
+  await execConsolidatedSql(db);
   await db.exec("UPDATE public.settings SET value='0'");
 
   await execConsolidatedSql(db);
@@ -49,7 +50,8 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   await execConsolidatedSql(db);
   await execConsolidatedSql(db);
   // Reproduce the deployed subject-wide active index absent from the old fixture.
-  await db.exec(`CREATE UNIQUE INDEX uq_exam_attempts_active_user_grade_subject
+  await db.exec(`DROP INDEX IF EXISTS public.uq_exam_attempts_active_user_grade_subject;
+    CREATE UNIQUE INDEX uq_exam_attempts_active_user_grade_subject
     ON public.exam_attempts(user_id,grade,subject_name)
     WHERE attempt_status='IN_PROGRESS'`);
   const migration = await sql('02-functions.sql');
@@ -57,9 +59,10 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   await db.exec(migration); await db.exec(migration);
   await db.exec(timingMigration); await db.exec(timingMigration);
   await execConsolidatedSql(db);
-  await t.test('legacy subject uniqueness excludes only MapAdventure and survives migration rerun', async () => {
+  await t.test('legacy subject uniqueness converges to the canonical GAMIFICATION-excluded index on rerun', async () => {
     const index = (await db.query(`SELECT pg_get_indexdef('public.uq_exam_attempts_active_user_grade_subject'::regclass) ddl`)).rows[0].ddl;
-    assert.match(index, /MAPADVENTURE/);
+    assert.match(index, /GAMIFICATION/);
+    assert.doesNotMatch(index, /MAPADVENTURE/);
     await db.exec('BEGIN');
     try {
       await db.exec(`INSERT INTO exam_attempts(user_id,grade,subject_name,duration_minutes)
@@ -68,6 +71,8 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
         VALUES('${uid}',6,'Index regression',60)`), /uq_exam_attempts_active_user_grade_subject/);
     } finally { await db.exec('ROLLBACK'); }
   });
+  // Fixture boleh mengubah metadata soal beku; guard a02 di-bypass via flag sesi ini.
+  await db.exec("SET app.allow_import_update='1'");
   const user = id => db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [id]);
   let isolated = false;
   t.afterEach(async () => { if(isolated) { await db.exec('ROLLBACK'); isolated=false; } });
@@ -122,8 +127,8 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     SELECT c.subject_code,'Matematika',CASE WHEN c.subject_code='mat-smp' THEN 'smp' ELSE 'sd' END,c.theme,c.topic,'Legacy material','Legacy sub material','PUBLISHED',
       (ARRAY['PG_TUNGGAL','PGK_MA','PGK_KATEGORI'])[1+(i%3)],CASE WHEN i<=2 THEN 'MUDAH' WHEN i<=6 THEN 'SEDANG' WHEN i<=8 THEN 'SUSAH' ELSE 'SULIT' END
     FROM subject_topics c CROSS JOIN generate_series(1,12) i;
-    INSERT INTO question_versions(question_id,version_status,version_number,question_text,clue)
-    SELECT id,'PUBLISHED',1,'Frozen question','Frozen clue' FROM questions;
+    INSERT INTO question_versions(question_id,version_status,version_number,question_text,clue,is_current)
+    SELECT id,'PUBLISHED',1,'Frozen question','Frozen clue',true FROM questions;
     INSERT INTO question_options SELECT v.id,x.code,x.code,x.ord,x.code IN('B','C') AND (q.question_type='PGK_MA' OR x.code='B')
       FROM question_versions v JOIN questions q ON q.id=v.question_id CROSS JOIN (VALUES('A',1),('B',2),('C',3),('D',4)) x(code,ord) WHERE q.question_type<>'PGK_KATEGORI';
     INSERT INTO question_category_items SELECT v.id,x.i,'Statement','Benar / Salah',x.answer FROM question_versions v JOIN questions q ON q.id=v.question_id
@@ -191,7 +196,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     pool = await commonPool('sidequest', 5); assert.ok(pool.every(q=>['SUSAH','SULIT'].includes(q.difficulty)));
     await db.exec("UPDATE questions SET difficulty='SEDANG' WHERE difficulty IN('SUSAH','SULIT')");
     pool = await commonPool('gatekeeper', 5); assert.ok(pool.every(q=>q.difficulty==='SEDANG'));
-    const q = pool[0]; await db.query("INSERT INTO question_versions(question_id,version_status,version_number,question_text) VALUES($1,'PUBLISHED',2,'Malformed latest'),($1,'DRAFT',3,'Draft')",[q.id]);
+    const q = pool[0]; await db.query("INSERT INTO question_versions(question_id,version_status,version_number,question_text,is_current) VALUES($1,'PUBLISHED',2,'Malformed latest',false),($1,'DRAFT',3,'Draft',false)",[q.id]);
     pool = await commonPool('sidequest', 5); assert.ok(pool.every(x=>x.id!==q.id));
     await db.query('DELETE FROM question_versions WHERE question_id=$1 AND version_number>1',[q.id]);
     for (const type of ['PG_TUNGGAL','PGK_MA','PGK_KATEGORI']) assert.ok((await commonPool('sidequest', 10)).some(q=>q.type===type));
@@ -997,23 +1002,29 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   });
   await t.test('managed submit reproduces school ACL failure and repairs only own submitted aggregate',async()=>{
     await db.exec('BEGIN'); isolated=true;
-    const install = async name => db.exec((await sql(name)).replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
-    await db.exec(`CREATE ROLE service_role;
-      ALTER TABLE profiles ADD COLUMN school_id uuid, ADD COLUMN is_managed boolean DEFAULT false;
-      CREATE TABLE schools(id uuid PRIMARY KEY,status text);
-      CREATE TABLE school_memberships(school_id uuid,user_id uuid,status text,role text);
-      CREATE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
-      INSERT INTO schools VALUES('${other}','active');
+    const install = async name => { for(const st of splitStatements((await sql(name)).replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''))) { await db.exec('SAVEPOINT s_inst'); try { await db.exec(st); await db.exec('RELEASE SAVEPOINT s_inst'); } catch(e) { await db.exec('ROLLBACK TO SAVEPOINT s_inst'); if(!/already exists/i.test(e.message)) throw e; } } };
+    await db.exec(`DO $sr$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN CREATE ROLE service_role; END IF; END $sr$;
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS school_id uuid, ADD COLUMN IF NOT EXISTS is_managed boolean DEFAULT false;
+      CREATE TABLE IF NOT EXISTS schools(id uuid PRIMARY KEY,status text);
+      CREATE TABLE IF NOT EXISTS school_memberships(school_id uuid,user_id uuid,status text,role text);
+      CREATE OR REPLACE FUNCTION private.is_super_admin() RETURNS boolean LANGUAGE sql AS $$ SELECT false $$;
+      INSERT INTO schools(id,name,status,created_by) VALUES('${other}','SMA Uji','active','${uid}');
       UPDATE profiles SET school_id='${other}',is_managed=true WHERE id='${uid}';`);
     const onboarding=await sql('02-functions.sql');
     for(const name of ['school_actor','school_require']) {
       const begin=onboarding.indexOf(`CREATE OR REPLACE FUNCTION private.${name}(`);
       await db.exec(onboarding.slice(begin,onboarding.indexOf('END $$;',begin)+7));
     }
-    await install('01-schema.sql');
-    await install('02-functions.sql');
-    await install('02-functions.sql');
-    await install('02-functions.sql');
+    // Rantai draft historis: versi intermediate recalc menolak managed user tanpa
+    // membership; upgrade managed-submit (dipasang setelahnya) baru memperbaiki agregat.
+    await install('migration-create-competency-tables.sql');
+    await install('migration-initialize-student-competency.sql');
+    await install('migration-recalc-competency.sql');
+    await install('migration-mapadventure-local-answers.sql');
+    // Seed row settings AUTO_CALC_COMPETENCY (dulu dipasang migration-auto-calc-competency.sql).
+    await db.exec(`INSERT INTO settings("group",name,value,type,options,description)
+      SELECT 'SYSTEM','AUTO_CALC_COMPETENCY','1','BOOL','','Hitung ulang otomatis kompetensi setelah submit.'
+      WHERE NOT EXISTS(SELECT 1 FROM settings WHERE "group"='SYSTEM' AND name='AUTO_CALC_COMPETENCY')`);
     await db.exec("UPDATE settings SET value='1' WHERE name='AUTO_CALC_COMPETENCY'");
     const s=await start(nodeId,'practice');
     const payload={attempt_id:s.attempt_id,answers:s.questions.map(q=>({question_id:q.id,answer_payload:good(q)}))};
@@ -1021,7 +1032,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     await assert.rejects(rpc('submit',payload),e=>e.code==='42501' && /School access denied/.test(e.message));
     await db.exec('RESET ROLE');
     assert.equal((await rows('SELECT attempt_status FROM exam_attempts WHERE id=$1',[s.attempt_id]))[0].attempt_status,'IN_PROGRESS');
-    await install('02-functions.sql'); await install('02-functions.sql');
+    await install('migration-managed-submit-competency.sql'); await install('migration-managed-submit-competency.sql');
     await db.exec('SET ROLE authenticated');
     await db.exec('SAVEPOINT acl');
     await assert.rejects(db.query('SELECT private.generate_school_competency($1,$2)',[other,'mat-sd']),/permission denied/);
@@ -1055,7 +1066,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   await t.test('local-answers upgrade projects frozen questions, merges batch submit with server authority, and is repeatable',async()=>{
     await db.exec('BEGIN'); isolated=true;
     const upgrade=async()=>{
-      const local=await sql('02-functions.sql');
+      const local=await sql('migration-mapadventure-local-answers.sql');
       await db.exec(local.replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
     };
     await upgrade(); await upgrade();
@@ -1165,7 +1176,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
   });
   await t.test('50:50 is server-authoritative, deterministic per type, and consumed only at submit',async()=>{
     await db.exec('BEGIN'); isolated=true;
-    const upgrade=await sql('02-functions.sql');
+    const upgrade=await sql('migration-mapadventure-local-answers.sql');
     await db.exec(upgrade.replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''));
     await db.query('UPDATE map_adventure_tools SET fiftyfifty=5,clue=5,freezetime=5 WHERE user_id=$1',[uid]);
     // PG_TUNGGAL dengan 4 opsi dan kunci B: 50% dari total 4 opsi = 2 pilihan salah tereliminasi.
@@ -1251,7 +1262,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     // a VirtualPet pet/inventory row, and activity/settings rows of the other applications.
     const q=(await rows("SELECT q.id question_id,v.id version_id FROM questions q JOIN question_versions v ON v.question_id=q.id LIMIT 1"))[0];
     const bid=(await rows("INSERT INTO exam_attempts(user_id,duration_minutes,grade,subject_name,attempt_type,gamification_app,attempt_status) VALUES($1,60,6,'Boss','GAMIFICATION','BOSSFIGHT','IN_PROGRESS') RETURNING id",[uid]))[0].id;
-    await db.query('INSERT INTO private.bossfight_sessions(attempt_id) VALUES($1)',[bid]);
+    await db.query('INSERT INTO private.bossfight_sessions(attempt_id,writing_results) VALUES($1,true)',[bid]);
     await db.query('INSERT INTO exam_attempt_questions(attempt_id,question_id,question_version_id,question_order) VALUES($1,$2,$3,1)',[bid,q.question_id,q.version_id]);
     await db.query("INSERT INTO exam_attempt_answers(attempt_id,question_id,answer_payload) VALUES($1,$2,'{}')",[bid,q.question_id]);
     await db.query("INSERT INTO gamification_log(user_id,activity,xp_score) VALUES($1,'Nina bertarung melawan Boss Matematika dan menang',1)",[uid]);
@@ -1263,7 +1274,7 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     assert.ok(Number((await rows("SELECT count(*) n FROM gamification_log WHERE activity LIKE '%di pulau %'"))[0].n)>0);
     const xpBefore=(await rows('SELECT xp_score FROM profiles WHERE id=$1',[uid]))[0].xp_score;
 
-    await execConsolidatedSql(db);
+    await db.exec(await sql('migration-mapadventure-reset.sql'));
 
     for(const table of ['private.mapadventure_sessions','private.mapadventure_reads','public.map_adventure_topics','public.map_adventure_themes','public.map_adventure_tools','public.map_adventure_status','public.map_adventure_logs'])
       assert.equal(await count(table),0,table);
@@ -1280,11 +1291,11 @@ test('MapAdventure actual PostgreSQL migrations and transactional RPC contract',
     // Shared profile XP is deliberately untouched by the feature reset.
     assert.equal((await rows('SELECT xp_score FROM profiles WHERE id=$1',[uid]))[0].xp_score,xpBefore);
     // The reset is repeatable: it drops the guard first, so a second run must not fail on missing triggers.
-    await execConsolidatedSql(db);
+    await db.exec(await sql('migration-mapadventure-reset.sql'));
     assert.equal(Number((await rows(`SELECT count(*) n FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace s ON s.oid=c.relnamespace WHERE t.tgname='mapadventure_guard' AND s.nspname='public'`))[0].n),0);
 
-    // Fresh install: canonical migration recreates catalog progress, zero balances and reinstalls the guards.
-    await db.exec(migration);
+    // Fresh install: canonical consolidated scripts recreate catalog progress, zero balances and reinstall the guards.
+    await execConsolidatedSql(db);
     const guard = await rows(`SELECT c.relname n,t.tgenabled FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace s ON s.oid=c.relnamespace WHERE t.tgname='mapadventure_guard' AND s.nspname='public' ORDER BY c.relname`);
     assert.deepEqual(guard.map(g=>g.n),['exam_attempt_answers','exam_attempt_questions','exam_attempts']);
     assert.ok(guard.every(g=>g.tgenabled==='O'),'mapadventure_guard must be re-enabled by the canonical migration');

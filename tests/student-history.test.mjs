@@ -1,12 +1,11 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
-const migration = 'docs/database/02-functions.sql';
+const migration = 'docs/database/migration-rename-student-dashboard-history-to-history.sql';
 
 test('type migration keeps ownership, guards, shape and pagination without fixed status/type', async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read('docs/database/migration-student-history-type-filter.sql');
   assert.match(sql, /CREATE FUNCTION public\.get_student_history\("p_limit" integer DEFAULT 10, "p_type" text DEFAULT NULL\)/);
   for (const fragment of ['RETURNS jsonb', 'STABLE', 'SECURITY DEFINER', 'SET search_path = pg_catalog',
     'v_user_id uuid := auth.uid()', 'IF v_user_id IS NULL', 'ERRCODE = \'42501\'',
@@ -20,7 +19,7 @@ test('type migration keeps ownership, guards, shape and pagination without fixed
 });
 
 test('signature replacement is atomic, dependency-safe and retains owner/ACL', async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read('docs/database/migration-student-history-type-filter.sql');
   assert.match(sql, /BEGIN;[\s\S]*DROP FUNCTION public\.get_student_history\(integer\) RESTRICT;[\s\S]*NOTIFY pgrst, 'reload schema';\s*COMMIT;/);
   assert.match(sql, /Unexpected get_student_history overload/);
   assert.match(sql, /aclexplode/);
@@ -51,7 +50,7 @@ test('dashboard memakai RPC riwayat terbaru tanpa mengubah batas', async () => {
 });
 
 test('rename uses actual historical signature and preserves implementation/default/ACL', async () => {
-  const original = readConsolidatedSql();
+  const original = await read('docs/database/migration-student-dashboard-history.sql');
   assert.match(original, /CREATE OR REPLACE FUNCTION public\.get_student_dashboard_history\("limit" integer DEFAULT 10\)/);
   assert.match(original, /RETURNS jsonb/);
   assert.match(original, /a\.user_id = v_user_id AND a\.attempt_type = 'TRYOUT'/);
@@ -80,7 +79,7 @@ test('active source, SQL tests and scripts have no old dashboard RPC references'
 
 test('deployment documents historical creator before rename and coordinated application release', async () => {
   const docs = await read('docs/database/STUDENT_HISTORY.md');
-  assert.ok(docs.indexOf('02-functions.sql') < docs.indexOf('02-functions.sql'));
+  assert.ok(docs.indexOf('migration-student-dashboard-history.sql') < docs.indexOf('migration-rename-student-dashboard-history-to-history.sql'));
   assert.match(docs, /PostgREST/);
   assert.match(docs, /maintenance window/);
   assert.match(docs, /Jangan menjalankan ulang migrasi pembuat setelah rename/);

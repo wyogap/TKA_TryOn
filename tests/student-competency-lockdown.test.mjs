@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -6,7 +5,7 @@ import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
-const migration = "docs/database/02-functions.sql";
+const migration = "docs/database/migration-student-competency-lockdown.sql";
 
 test("lockdown: RLS aktif, policy own-row, revoke klien, fail closed, transaksional", async () => {
   const raw = await read(migration);
@@ -69,7 +68,7 @@ test(
         $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       CREATE TABLE public.student_competency(
         user_id uuid, subject text, theme text, topic text, competency_level text);
-      -- Keadaan saat ini (04-rls-policies.sql sudah diterapkan):
+      -- Keadaan saat ini (migration-student-competency-rls.sql sudah diterapkan):
       -- grant select + policy own-row.
       GRANT SELECT ON public.student_competency TO authenticated;
       ALTER TABLE public.student_competency ENABLE ROW LEVEL SECURITY;

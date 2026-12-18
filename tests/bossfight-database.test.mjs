@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -48,19 +47,19 @@ test('BossFight PostgreSQL integration: real RPC, helpers and persistence', { sk
   `);
   // Account fields required by shared submit counter contract.
   await db.exec("ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS is_subscribed boolean DEFAULT false; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS tryout_counter integer DEFAULT 0; ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS gamification_counter integer DEFAULT 0;");
-  const stage1 = readConsolidatedSql();
+  const stage1 = await readFile(new URL('../docs/database/migration-stage-1.sql', import.meta.url), 'utf8');
   await db.exec(stage1.slice(stage1.indexOf('CREATE OR REPLACE FUNCTION private.exam_answer_payload_is_valid'), stage1.indexOf('REVOKE ALL ON FUNCTION private.exam_answer_payload_is_valid')));
-  await db.exec(readConsolidatedSql());
+  await db.exec(await readFile(new URL('../docs/database/migration-category-answer-case-insensitive.sql', import.meta.url), 'utf8'));
   // Real settings reader; disable auto recalc in game-only fixtures.
-  await db.exec(readConsolidatedSql());
-  await db.exec(readConsolidatedSql());
+  await db.exec(await readFile(new URL('../docs/database/migration-create-settings-table.sql', import.meta.url), 'utf8'));
+  await db.exec(await readFile(new URL('../docs/database/migration-auto-calc-competency.sql', import.meta.url), 'utf8'));
   await db.exec("UPDATE public.settings SET value='0'");
 
-  await db.exec(readConsolidatedSql());
-  const generic = readConsolidatedSql();
+  await db.exec(await readFile(new URL('../docs/database/migration-gamification-common.sql', import.meta.url), 'utf8'));
+  const generic = await readFile(new URL('../docs/database/migration_generic_exam_attempt.sql', import.meta.url), 'utf8');
   await db.exec(generic);
   await db.exec(generic); // canonical generic RPCs redeploy cleanly.
-  const migration = readConsolidatedSql();
+  const migration = await readFile(new URL('../docs/database/migration-bossfight.sql', import.meta.url), 'utf8');
   await db.exec(migration);
   await db.exec(migration); // redeployment must preserve state.
   const genericAfter = await db.query("SELECT pg_get_functiondef(p.oid) d FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN('submit_exam_attempt','save_exam_answer','resume_exam_attempt')");

@@ -1,3 +1,5 @@
+import { markCacheLoaded } from "../student/competency-session.mjs";
+
 // Cache RAM kecil untuk pre-load data halaman /m dari Beranda (stale-while-revalidate).
 // In-memory saja: cukup selama sesi SPA/Capacitor hidup; halaman tujuan tetap revalidasi ke server.
 const store = new Map();
@@ -38,7 +40,10 @@ export function beginLoad(key, loader) {
   const run = (async () => {
     try {
       const result = await loader();
-      if (!result?.error) setPreload(key, result?.data);
+      if (!result?.error) {
+        setPreload(key, result?.data);
+        if (key === PRELOAD_KEYS.weakCompetency) markCacheLoaded();
+      }
       return result;
     } catch (caught) {
       // Bentuk seperti error RPC supabase agar pemanggil tidak perlu try/catch.

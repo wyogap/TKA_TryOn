@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -57,7 +56,7 @@ test("tombol Review membuka results dengan user_id dan Reset Password memakai mo
   // Tombol tidak lagi hanya menyetel state tanpa efek.
   assert.doesNotMatch(page, /setSelected\(\{ student, action \}\)/);
 
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-school-student-management.sql");
   assert.match(sql, /public\.reset_school_student_password\(/);
   assert.match(sql, /encrypted_password = crypt\(p_password, gen_salt\('bf'\)\)/);
   assert.match(sql, /'email', nullif\(btrim\(coalesce\(u\.email, ''\)\), ''\),/);
@@ -71,7 +70,7 @@ test("tombol Review membuka results dengan user_id dan Reset Password memakai mo
 });
 
 test("migrasi siswa membatasi operator, mengurutkan tipe sekolah, dan mengunci kolom", async () => {
-  const profileSql = readConsolidatedSql();
+  const profileSql = await read("docs/database/migration-school-profile-operator.sql");
   assert.match(
     profileSql,
     /LEFT JOIN public\.education_levels el\s*\n\s*ON lower\(btrim\(el\.id\)\) = lower\(btrim\(coalesce\(st\.education_level_id, ''\)\)\)/,
@@ -79,7 +78,7 @@ test("migrasi siswa membatasi operator, mengurutkan tipe sekolah, dan mengunci k
   assert.match(profileSql, /ORDER BY t\.grade NULLS LAST, t\.name/);
   assert.match(profileSql, /WHERE p\.school_id = v_target\s*\n\s*AND upper\(btrim\(coalesce\(p\.account_type, ''\)\)\) = 'SCHOOL'/);
 
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-school-student-management.sql");
   for (const name of [
     "public.get_school_students_detail(p_school_id uuid DEFAULT NULL)",
     "public.create_school_student(",
@@ -124,8 +123,8 @@ test("daftar provinsi tersedia dari API dengan fallback statis", async () => {
 });
 
 test("RETURN COALESCE((SELECT ...)) menutup subquery sebelum argumen default", async () => {
-  const studentsSql = readConsolidatedSql();
-  const profileSql = readConsolidatedSql();
+  const studentsSql = await read("docs/database/migration-school-student-management.sql");
+  const profileSql = await read("docs/database/migration-school-profile-operator.sql");
   // Pola lama menempatkan '[]'::jsonb di dalam jsonb_agg sebelum FROM/ORDER BY → paren tidak seimbang.
   assert.match(studentsSql, /AND s\.is_managed IS TRUE\s*\n\s*\), '\[\]'::jsonb\);/);
   assert.match(profileSql, /ORDER BY t\.grade NULLS LAST, t\.name\), '\[\]'::jsonb\)/);

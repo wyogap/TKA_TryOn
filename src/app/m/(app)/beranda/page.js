@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Zap } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { PRELOAD_KEYS, beginLoad } from "@/lib/m/preload.mjs";
+import { PRELOAD_KEYS, beginLoad, getPreload } from "@/lib/m/preload.mjs";
+import { saveCompetencyOverallScores, shouldSkipWeakCompetencyLoad } from "@/lib/student/competency-session";
 import { getTimeGreeting } from "@/lib/student/greeting.mjs";
 import useStartExercise from "@/components/m/use-start-exercise";
 import useRandomIndex from "@/components/m/use-random-index";
@@ -23,7 +24,6 @@ import {
 } from "@/lib/m/student-data.mjs";
 import useCompetencyLevels from "@/components/m/use-competency-levels";
 import { openActivationWhatsApp } from "@/lib/m/activation";
-import { saveCompetencyOverallScores } from "@/lib/student/competency-session";
 import { assignmentHref, formatDue, homeAssignments } from "@/lib/m/assignments.mjs";
 import { useMobileUser } from "@/components/m/mobile-guard";
 import { Card, LevelChip, SectionTitle, Toast } from "@/components/m/ui";
@@ -305,7 +305,13 @@ export default function MobileHome() {
       const calls = [
         supabase.rpc("get_student_active_attempts"),
         // Satu sumber kompetensi untuk "Perlu Pendalaman" dan "Skor Kompetensi": RPC get_student_competency.
-        beginLoad(PRELOAD_KEYS.weakCompetency, () => supabase.rpc("get_student_competency")),
+        (() => {
+          const cachedWeak = getPreload(PRELOAD_KEYS.weakCompetency);
+          if (shouldSkipWeakCompetencyLoad() && cachedWeak !== null) {
+            return Promise.resolve({ data: cachedWeak, error: null });
+          }
+          return beginLoad(PRELOAD_KEYS.weakCompetency, () => supabase.rpc("get_student_competency"));
+        })(),
         beginLoad(PRELOAD_KEYS.riwayatHistory, () => supabase.rpc("get_student_history", { p_limit: 500 })),
         managed ? supabase.rpc("get_student_assignments") : Promise.resolve({ data: null }),
         managed ? supabase.rpc("get_mstudent_actions", { p_kind: "SCHEDULED_TRYOUT", p_page: 1 }) : Promise.resolve({ data: null }),

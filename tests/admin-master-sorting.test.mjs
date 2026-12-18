@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -163,10 +162,10 @@ test('PGlite actual RPC: upgrade/reapply, global filtered sorting, types, ties, 
     CREATE TABLE education_levels(id text PRIMARY KEY, name text, grade integer, created_at timestamptz);
     CREATE FUNCTION admin_master_list(p_table text,p_search text DEFAULT NULL,p_limit integer DEFAULT 200,p_offset integer DEFAULT 0) RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;
     CREATE VIEW master_dependency AS SELECT admin_master_list('settings');`);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  const migration = readConsolidatedSql();
+  await db.exec(read('docs/database/migration-create-settings-table.sql'));
+  await db.exec(read('docs/database/migration-create-subject-topics.sql'));
+  await db.exec(read('docs/database/migration-admin-settings-topics-security.sql'));
+  const migration = read('docs/database/migration-admin-master-data.sql');
   await assert.rejects(db.exec(migration), e => e.code === '2BP01');
   await db.exec('ROLLBACK; DROP VIEW master_dependency');
   await db.exec(migration); await db.exec(migration);

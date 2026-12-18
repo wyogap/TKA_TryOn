@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
@@ -52,10 +51,10 @@ test('disposable PostgreSQL: sessions are isolated by attempt_type across TRYOUT
     CREATE FUNCTION public.learning_access_context() RETURNS jsonb LANGUAGE sql AS $$ SELECT '{"unrestricted":true,"subscribed":true}'::jsonb $$;
   `);
 
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
-  await execConsolidatedSql(db);
+  await db.exec(read('docs/database/migration-start-tka-tryout.sql'));
+  await db.exec(read('docs/database/migration-start-student-exercise.sql'));
+  await db.exec(read('docs/database/migration-student-assessment.sql'));
+  await db.exec(read('docs/database/migration-separate-sessions-by-type.sql'));
 
   const studentId = '11111111-1111-1111-1111-111111111111';
   await db.query(`INSERT INTO public.profiles(id, education_level) VALUES($1, 'sd')`, [studentId]);

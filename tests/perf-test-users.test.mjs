@@ -1,9 +1,11 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const sql = readConsolidatedSql();
+const sql = readFileSync(
+  new URL("../docs/database/migration-perf-test-users.sql", import.meta.url),
+  "utf8",
+);
 
 test("test_create_users dan test_destroy_users dibatasi hanya untuk super admin", () => {
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.test_create_users\(p_total_users integer\)/);

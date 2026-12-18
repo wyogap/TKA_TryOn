@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { markRefreshCache } from "@/lib/student/competency-session";
 import {
   buildAnswer,
   clearDrafts,
@@ -359,6 +360,7 @@ export default function useQuizPersistence({ session, run, busy = false, invento
           });
           if (saved?.result) {
             // Finalisasi server terkonfirmasi: hasil ditampilkan oleh useMapAdventure.
+            markRefreshCache();
             finalized.current = true;
             clearDrafts(current.attempt_id);
             setStatus("");

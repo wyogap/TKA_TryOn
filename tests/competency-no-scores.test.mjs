@@ -1,14 +1,13 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const read = name => readFileSync(new URL(`../docs/database/${name}`, import.meta.url), 'utf8');
-const create = readConsolidatedSql();
-const init = readConsolidatedSql();
-const recalc = readConsolidatedSql();
-const upgrade = readConsolidatedSql();
-const managed = readConsolidatedSql();
+const create = read('migration-create-competency-tables.sql');
+const init = read('migration-initialize-student-competency.sql');
+const recalc = read('migration-recalc-competency.sql');
+const upgrade = read('migration-fix-competency-no-scores.sql');
+const managed = read('migration-managed-submit-competency.sql');
 const definition = (sql, name) => {
   const start = sql.indexOf(`CREATE OR REPLACE FUNCTION ${name}(`);
   assert.ok(start >= 0, name);
@@ -36,7 +35,7 @@ for (const [name, sql, alias] of [['generator', create, 's'], ['recalc', recalc,
 }
 
 test('classifier keeps zero KURANG and NULL NA in both definitions', () => {
-  for (const sql of [create, readConsolidatedSql()]) {
+  for (const sql of [create, read('migration-update-competency-level.sql')]) {
     assert.match(sql, /WHEN p_score >= 80 THEN 'KUAT'\s+WHEN p_score >= 60 THEN 'CUKUP'\s+WHEN p_score >= 0 THEN 'KURANG'\s+ELSE 'NA'/);
   }
 });

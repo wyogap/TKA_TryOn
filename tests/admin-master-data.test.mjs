@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -71,7 +70,7 @@ test("workspace master data memakai RPC admin_master_list/save/delete", async ()
 });
 
 test("tabel settings dibuat sesuai spesifikasi", async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-create-settings-table.sql");
   assert.match(sql, /CREATE TABLE IF NOT EXISTS public\.settings \(/);
   assert.match(sql, /id uuid NOT NULL DEFAULT gen_random_uuid\(\)/);
   assert.match(sql, /"group" varchar\(50\) NOT NULL DEFAULT 'SYSTEM'/);
@@ -85,7 +84,7 @@ test("tabel settings dibuat sesuai spesifikasi", async () => {
 });
 
 test("migrasi admin_master membatasi tabel whitelist dan otorisasi super admin", async () => {
-  const sql = readConsolidatedSql();
+  const sql = await read("docs/database/migration-admin-master-data.sql");
   for (const name of [
     "public.admin_master_list(",
     "public.admin_master_save(",

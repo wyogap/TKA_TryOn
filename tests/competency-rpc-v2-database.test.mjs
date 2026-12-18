@@ -1,4 +1,3 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -56,11 +55,17 @@ test(
     `);
 
     // Terapkan migration (meniru penerapan manual di Supabase SQL Editor).
-    const migration = readConsolidatedSql();
+    const migration = await readFile(
+      new URL("../docs/database/migration-competency-rpc-and-results-v2.sql", import.meta.url),
+      "utf8",
+    );
     await db.exec(migration);
     // Fixture memakai kolom lama "correct_anwers" (state database live sebelum rename); body plpgsql
     // baru divalidasi saat dipanggil, jadi migration rename diterapkan dulu sebelum fungsi dieksekusi.
-    const renameMigration = readConsolidatedSql();
+    const renameMigration = await readFile(
+      new URL("../docs/database/migration-rename-correct-anwers.sql", import.meta.url),
+      "utf8",
+    );
 
     const student = (await db.query("SELECT gen_random_uuid() AS id")).rows[0].id;
     const other = (await db.query("SELECT gen_random_uuid() AS id")).rows[0].id;

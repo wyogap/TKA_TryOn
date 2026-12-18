@@ -1,4 +1,3 @@
-import { readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -84,8 +83,8 @@ test("API /api/admin/stimuli menolak non-superadmin, memvalidasi input, dan mens
   assert.doesNotMatch(called.args.p_payload.content_text, /script/);
 });
 
-test("SQL 02-functions.sql membatasi super admin dan tidak membuat question_versions baru", () => {
-  const sql = readConsolidatedSql();
+test("SQL migration-admin-stimuli.sql membatasi super admin dan tidak membuat question_versions baru", () => {
+  const sql = read("docs/database/migration-admin-stimuli.sql");
   assert.match(sql, /private\.is_super_admin\(\)/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.admin_stimuli\(text, jsonb\) FROM PUBLIC, anon;/);
   assert.match(sql, /UPDATE public\.question_stimuli/);

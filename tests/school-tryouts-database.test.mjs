@@ -1,10 +1,9 @@
-import { execConsolidatedSql, readConsolidatedSql } from './helpers/consolidated-sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
-const migration = readConsolidatedSql();
+const migration = read('../docs/database/migration-school-tryouts.sql');
 let engine = process.env.ASSIGNMENTS_PGLITE_MODULE;
 if (!engine) { try { engine = import.meta.resolve('@electric-sql/pglite'); } catch {} }
 const cached = 'C:/Users/Yoga 7/AppData/Local/npm-cache/_npx/5451a941ffe99421/node_modules/@electric-sql/pglite/dist/index.js';
@@ -31,7 +30,7 @@ INSERT INTO questions VALUES('${id}','M','sd',6,'PUBLISHED','Q1','Tema','Topik')
 INSERT INTO question_versions VALUES('${id}','${id}',true,'PUBLISHED','Soal');
 CREATE TABLE tka_configurations(tka_code varchar(50) UNIQUE); SELECT set_config('test.uid','${id}',false);`;
 const payload = { title: 'Tryout sekolah', subject: 'M', question_count: 2, start_at: '2099-01-01T09:00', deadline_at: '2099-01-02T09:00', type: 'SET', questions: [{ id, question_version_id: id, set_code: 'A' }, { id, question_version_id: id, set_code: 'B' }] };
-const baseMigration = readConsolidatedSql();
+const baseMigration = read('../docs/database/migration-create-assignments-tryouts.sql');
 async function database(t) {
  const { PGlite } = await import(engine.startsWith('file:') ? engine : pathToFileURL(engine).href);
  const db = new PGlite(); t.after(() => db.close()); return db;
