@@ -153,8 +153,23 @@ export default function MobileProfileEdit() {
 
       {!editable && <Notice tone="info">Data profil siswa binaan sekolah dikelola oleh sekolah dan tidak dapat diubah dari aplikasi.</Notice>}
       {loading && <p role="status" className="py-8 text-center text-sm text-slate-500">Memuat profil…</p>}
-      {error && <Notice tone="error">{error}</Notice>}
-      {notice && <Notice tone="info">{notice}</Notice>}
+      {(error || notice) && (
+        <div
+          role={error ? "alert" : "status"}
+          aria-live="polite"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-[110] flex justify-center px-4"
+        >
+          <div
+            className={`pointer-events-auto rounded-2xl border px-4 py-2.5 text-sm font-bold shadow-xl backdrop-blur-sm ${
+              error
+                ? "border-rose-300 bg-rose-50/95 text-rose-700 dark:border-rose-700 dark:bg-rose-950/95 dark:text-rose-200"
+                : "border-emerald-300 bg-emerald-50/95 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/95 dark:text-emerald-200"
+            }`}
+          >
+            {error || notice}
+          </div>
+        </div>
+      )}
 
       {!loading && (
         <>

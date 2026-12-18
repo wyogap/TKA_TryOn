@@ -102,7 +102,7 @@ export default function MobileLogin() {
 
         <Link
           href="/m/register"
-          className="rounded-full border-2 border-indigo-600 px-5 py-3 text-center text-base font-bold text-indigo-600"
+          className="rounded-full border-2 border-indigo-600 px-5 py-3 text-center text-base font-bold text-indigo-600 dark:border-indigo-400 dark:text-indigo-300"
         >
           Daftar akun baru
         </Link>

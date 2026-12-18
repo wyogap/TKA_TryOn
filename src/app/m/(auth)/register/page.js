@@ -79,7 +79,7 @@ export default function MobileRegister() {
   return (
     <main className="min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-[max(env(safe-area-inset-top),24px)]">
       <div className="mx-auto max-w-sm space-y-4">
-        <Link href="/m/login" className="inline-block py-2 text-sm font-semibold text-indigo-600">
+        <Link href="/m/login" className="inline-block py-2 text-sm font-semibold text-indigo-600 dark:text-white">
           ← Kembali
         </Link>
         <h1 className="text-2xl font-extrabold">Daftar akun</h1>
@@ -110,15 +110,22 @@ export default function MobileRegister() {
               </select>
             </label>
           </fieldset>
-          {error && (
-            <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p role="status" className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
-              {notice}
-            </p>
+          {(error || notice) && (
+            <div
+              role={error ? "alert" : "status"}
+              aria-live="polite"
+              className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-[110] flex justify-center px-4"
+            >
+              <div
+                className={`pointer-events-auto rounded-2xl border px-4 py-2.5 text-sm font-bold shadow-xl backdrop-blur-sm ${
+                  error
+                    ? "border-rose-300 bg-rose-50/95 text-rose-700 dark:border-rose-700 dark:bg-rose-950/95 dark:text-rose-200"
+                    : "border-emerald-300 bg-emerald-50/95 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/95 dark:text-emerald-200"
+                }`}
+              >
+                {error || notice}
+              </div>
+            </div>
           )}
           <button
             type="submit"
@@ -130,7 +137,7 @@ export default function MobileRegister() {
         </form>
         <p className="text-center text-sm text-slate-500">
           Sudah punya akun?{" "}
-          <Link href="/m/login" className="font-bold text-indigo-600">
+          <Link href="/m/login" className="font-bold text-indigo-600 dark:text-white">
             Masuk
           </Link>
         </p>
