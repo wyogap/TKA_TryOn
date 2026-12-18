@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Zap } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { PRELOAD_KEYS, beginLoad, getPreload } from "@/lib/m/preload.mjs";
+import { PRELOAD_KEYS, beginLoad, getPreload, loadCached } from "@/lib/m/preload.mjs";
 import { saveCompetencyOverallScores, shouldSkipWeakCompetencyLoad } from "@/lib/student/competency-session";
 import { getTimeGreeting } from "@/lib/student/greeting.mjs";
 import useStartExercise from "@/components/m/use-start-exercise";
@@ -312,7 +312,7 @@ export default function MobileHome() {
           }
           return beginLoad(PRELOAD_KEYS.weakCompetency, () => supabase.rpc("get_student_competency"));
         })(),
-        Promise.resolve({ data: null }),
+        loadCached(PRELOAD_KEYS.studentActivity, () => supabase.rpc("get_student_activity", { p_days: 10 })),
         managed ? supabase.rpc("get_student_assignments") : Promise.resolve({ data: null }),
         managed ? supabase.rpc("get_student_tryouts", { p_page: 1 }) : Promise.resolve({ data: null }),
         supabase.rpc("get_student_assessment_subjects").then(
@@ -335,7 +335,11 @@ export default function MobileHome() {
         error: failed ? "Sebagian data belum berhasil dimuat. Tarik ulang dengan membuka kembali halaman ini." : "",
         attempts: Array.isArray(value(active_)) ? value(active_) : [],
         weakCompetency: Array.isArray(value(weak)) ? value(weak) : null,
-        history: Array.isArray(value(history)) ? value(history) : [],
+        history: Array.isArray(value(history))
+          ? value(history)
+              .filter((d) => d?.active && d?.date)
+              .map((d) => ({ submitted_at: `${d.date}T12:00:00+07:00`, status: "SUBMITTED" }))
+          : [],
         assignments: Array.isArray(value(assignments)) ? value(assignments) : [],
         now: Date.now(),
         tryouts: Array.isArray(value(tryouts)?.rows) ? value(tryouts).rows : [],

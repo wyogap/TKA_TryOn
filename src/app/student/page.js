@@ -327,7 +327,7 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
         ] = await Promise.all([
           supabase.rpc("get_student_active_attempts"),
           supabase.rpc("get_student_history", { p_limit: 5 }),
-          supabase.rpc("get_student_history", { p_limit: 0 }),
+          supabase.rpc("get_student_activity", { p_days: 10 }),
           supabase.rpc("get_student_assessment_subjects").then(
             (res) => res,
             () => ({ data: [], error: null }),
@@ -352,7 +352,13 @@ export function StudentDashboard({ requireIndependentStudent = false } = {}) {
             ? (historyData.every(isCompletedAttempt) ? historyData : historyData.filter(isCompletedAttempt))
             : [],
         );
-        setActivityAttempts(Array.isArray(activityData) ? activityData : []);
+        setActivityAttempts(
+          Array.isArray(activityData)
+            ? activityData
+                .filter((d) => d?.active && d?.date)
+                .map((d) => ({ submitted_at: `${d.date}T12:00:00+07:00`, status: "SUBMITTED" }))
+            : [],
+        );
         setAssessmentSubjects(
           !assessmentResult?.error && Array.isArray(assessmentResult?.data)
             ? assessmentResult.data
