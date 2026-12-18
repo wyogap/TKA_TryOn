@@ -171,7 +171,7 @@ export function matchingSession(state, { nodeId, stage }) {
   return state?.sessions?.find(session => session.nodeId === nodeId && session.stage === stage) || null;
 }
 
-export function createMapadventureClient({ getSession, actions, fetcher = fetch, onIdentityChange = () => {} }) {
+export function createMapadventureClient({ getSession, actions, rpc = null, fetcher = fetch, onIdentityChange = () => {} }) {
   let busy = false;
   let owner = null;
   let pending = null;
@@ -184,6 +184,18 @@ export function createMapadventureClient({ getSession, actions, fetcher = fetch,
     const userId = session.user.id;
     if (owner && owner !== userId) return invalidate();
     owner = userId;
+    if (rpc) {
+      const started = performance.now();
+      const { data: rpcData, error: rpcError } = await rpc(action, payload);
+      if (rpcError) throw Object.assign(new Error(rpcError.message || "Perintah MapAdventure gagal."), { rejected: true, code: rpcError.code });
+      if (rpcData?.session) {
+        rpcData.session.clock_received_at = performance.now();
+        if (typeof rpcData.session.remaining_seconds === "number") rpcData.session.remaining_seconds = Math.max(0, rpcData.session.remaining_seconds - (performance.now() - started) / 1000);
+      }
+      const current = await getSession();
+      if (current.error || current.data?.session?.user?.id !== userId) return invalidate();
+      return rpcData;
+    }
     const bridge = await fetcher("/api/mapadventure/session", { method: "POST", credentials: "same-origin", cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
     if (bridge.status === 401) return invalidate();
     if (!bridge.ok) throw new Error("Gagal memperbarui sesi MapAdventure.");

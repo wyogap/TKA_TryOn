@@ -76,7 +76,7 @@ export default function useMapAdventure() {
         }
         if (!owner.current) owner.current = response.data?.session?.user?.id ?? null;
         return response;
-      }, actions, onIdentityChange: () => { if (mounted.current && version === generation.current) invalidate(); },
+      }, actions, rpc: (act, pl) => supabase.rpc("mapadventure", { p_action: act, p_payload: pl }), onIdentityChange: () => { if (mounted.current && version === generation.current) invalidate(); },
     });
     const request = client.current;
     return new Promise(resolve => startTransition(async () => {
