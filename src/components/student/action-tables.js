@@ -16,13 +16,35 @@ function ActionTable({ title, kind, dateLabel, onHasData }) {
       setLoading(true);
       setError("");
       try {
-        const { data, error: requestError } = await supabase.rpc("get_mstudent_actions", { p_kind: kind, p_page: page });
-        if (requestError) throw requestError;
-        if (!data || !Array.isArray(data.rows) || !Number.isSafeInteger(data.total) || data.total < 0) throw new Error("Respons server tidak valid.");
+        let payload;
+        if (kind === "SCHEDULED_TRYOUT") {
+          const { data, error: requestError } = await supabase.rpc("get_student_tryouts", { p_page: page });
+          if (requestError) throw requestError;
+          payload = data;
+        } else {
+          const { data, error: requestError } = await supabase.rpc("get_student_assignments");
+          if (requestError) throw requestError;
+          const nowMs = Date.now();
+          const all = (Array.isArray(data) ? data : [])
+            .filter((item) => {
+              const status = String(item?.attempt_status || item?.status || "").toUpperCase();
+              const deadlineMs = item?.deadline_at ? Date.parse(item.deadline_at) : NaN;
+              return status !== "SUBMITTED" && (!Number.isFinite(deadlineMs) || deadlineMs > nowMs);
+            })
+            .map((item) => ({
+              id: item.assignment_id || item.id,
+              subject_name: item.subject_name || item.title || "-",
+              event_at: item.deadline_at || null,
+            }))
+            .sort((a, b) => String(a.event_at || "").localeCompare(String(b.event_at || "")));
+          const start = (page - 1) * 5;
+          payload = { total: all.length, rows: all.slice(start, start + 5) };
+        }
+        if (!payload || !Array.isArray(payload.rows) || !Number.isSafeInteger(payload.total) || payload.total < 0) throw new Error("Respons server tidak valid.");
         if (!mounted) return;
-        const lastPage = Math.max(1, Math.ceil(data.total / 5));
+        const lastPage = Math.max(1, Math.ceil(payload.total / 5));
         if (page > lastPage) { setPage(lastPage); return; }
-        setResult(data);
+        setResult(payload);
       } catch (err) {
         if (mounted) setError(err.message || "Data belum berhasil dimuat.");
       } finally {

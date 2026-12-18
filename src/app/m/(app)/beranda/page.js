@@ -314,7 +314,7 @@ export default function MobileHome() {
         })(),
         Promise.resolve({ data: null }),
         managed ? supabase.rpc("get_student_assignments") : Promise.resolve({ data: null }),
-        managed ? supabase.rpc("get_mstudent_actions", { p_kind: "SCHEDULED_TRYOUT", p_page: 1 }) : Promise.resolve({ data: null }),
+        managed ? supabase.rpc("get_student_tryouts", { p_page: 1 }) : Promise.resolve({ data: null }),
         supabase.rpc("get_student_assessment_subjects").then(
           (res) => res,
           () => ({ data: [], error: null }),
