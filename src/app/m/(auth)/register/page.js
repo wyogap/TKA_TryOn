@@ -43,6 +43,14 @@ export default function MobileRegister() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => {
+      setNotice("");
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const lock = useRef(false);
 
   async function submit(event) {
@@ -117,13 +125,23 @@ export default function MobileRegister() {
               className="pointer-events-none fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] z-[110] flex justify-center px-4"
             >
               <div
-                className={`pointer-events-auto rounded-2xl border px-4 py-2.5 text-sm font-bold shadow-xl backdrop-blur-sm ${
+                className={`pointer-events-auto flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-sm font-bold shadow-xl backdrop-blur-sm ${
                   error
                     ? "border-rose-300 bg-rose-50/95 text-rose-700 dark:border-rose-700 dark:bg-rose-950/95 dark:text-rose-200"
                     : "border-emerald-300 bg-emerald-50/95 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/95 dark:text-emerald-200"
                 }`}
               >
-                {error || notice}
+                <span>{error || notice}</span>
+                {error && (
+                  <button
+                    type="button"
+                    onClick={() => setError("")}
+                    aria-label="Tutup"
+                    className="shrink-0 rounded-lg px-1.5 py-0.5 text-xs font-extrabold hover:bg-rose-200/60 dark:hover:bg-rose-900/60"
+                  >
+                    ✕
+                  </button>
+                )}
               </div>
             </div>
           )}

@@ -47,7 +47,7 @@ BEGIN
      AND NEW.raw_user_meta_data->>'education_level' IN ('sd', 'smp', 'sma') THEN
     lvl := NEW.raw_user_meta_data->>'education_level';
   END IF;
-  INSERT INTO public.profiles (id, full_name, education_level, education_level_locked_at, whatsapp_number, created_by)
+  INSERT INTO public.profiles (id, full_name, education_level, education_level_locked_at, wa_number, created_by)
   VALUES (
     NEW.id,
     coalesce(NEW.raw_user_meta_data->>'full_name', ''),
