@@ -6,10 +6,6 @@
 CREATE TRIGGER question_archive_status_guard BEFORE UPDATE OF question_status ON public.questions
  FOR EACH ROW EXECUTE FUNCTION private.guard_question_archive_status();
 
-CREATE TRIGGER a02_freeze_shared BEFORE UPDATE OR DELETE ON public.questions FOR EACH ROW EXECUTE FUNCTION private.a02_freeze_shared();
-
-CREATE TRIGGER a02_freeze_shared BEFORE UPDATE OR DELETE ON public.question_stimuli FOR EACH ROW EXECUTE FUNCTION private.a02_freeze_shared();
-
 CREATE TRIGGER bossfight_guard BEFORE UPDATE OR DELETE ON public.exam_attempts FOR EACH ROW EXECUTE FUNCTION private.bossfight_guard_exam();
 
 CREATE TRIGGER bossfight_guard BEFORE INSERT OR UPDATE OR DELETE ON public.exam_attempt_questions FOR EACH ROW EXECUTE FUNCTION private.bossfight_guard_exam();

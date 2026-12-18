@@ -598,54 +598,37 @@ BEGIN
  RETURN NULL;
 END $$;
 
-CREATE OR REPLACE FUNCTION private.a02_actor(p_permission text DEFAULT NULL) RETURNS uuid
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+-- Normalisasi nomor WhatsApp kanonik (sinkron migration-normalize-whatsapp-and-drop-a02-triggers.sql).
+CREATE OR REPLACE FUNCTION private.normalize_whatsapp(p_raw text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_digits text;
 BEGIN
- IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.profiles WHERE id=auth.uid() AND account_status='active') THEN
- RAISE EXCEPTION 'A02_AUTH_REQUIRED' USING ERRCODE='42501'; END IF;
- IF p_permission IS NOT NULL AND NOT private.has_admin_permission(p_permission) THEN RAISE EXCEPTION 'A02_PERMISSION_REQUIRED' USING ERRCODE='42501'; END IF;
- RETURN auth.uid();
-END $$;
-
-CREATE OR REPLACE FUNCTION private.a02_whatsapp(p_number text) RETURNS text LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog AS $$
-DECLARE n text;
-BEGIN
- IF p_number IS NULL OR p_number !~ '^[+0-9 ()-]+$' THEN RAISE EXCEPTION 'A02_INVALID_WHATSAPP' USING ERRCODE='22023'; END IF;
- n:=regexp_replace(p_number,'[ ()-]','','g');
- IF n ~ '^08' THEN n:='+62'||substr(n,2); ELSIF n ~ '^628' THEN n:='+'||n; END IF;
- IF n !~ '^\+628[1-9][0-9]{7,10}$' THEN RAISE EXCEPTION 'A02_INVALID_WHATSAPP' USING ERRCODE='22023'; END IF;
- RETURN n;
-END $$;
-
--- Guard metadata soal/stimulus yang sudah dibekukan versi terpublikasinya (dipakai trigger 03).
-CREATE OR REPLACE FUNCTION private.a02_freeze_shared() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE frozen boolean;
-BEGIN
- IF TG_TABLE_NAME='questions' THEN
-  IF current_setting('app.allow_import_update', true)='1' AND TG_OP='UPDATE' THEN
-   RETURN NEW;
+  IF p_raw IS NULL THEN
+    RETURN NULL;
   END IF;
-  SELECT EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=OLD.id AND
-  (v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions aq WHERE aq.question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions sq WHERE sq.question_version_id=v.id))) INTO frozen;
-  IF frozen AND (TG_OP='DELETE' OR (to_jsonb(NEW)-ARRAY['question_status','updated_at']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['question_status','updated_at'])) THEN RAISE EXCEPTION 'A02_SHARED_METADATA_FROZEN'; END IF;
- ELSE
-  IF current_setting('app.allow_stimulus_edit', true)='1' AND TG_OP='UPDATE' THEN
-   RETURN NEW;
+  v_digits := regexp_replace(btrim(p_raw), '[^0-9]', '', 'g');
+  IF v_digits = '' THEN
+    RETURN NULL;
   END IF;
-  SELECT EXISTS(SELECT 1 FROM public.question_versions v WHERE v.stimulus_id=OLD.id AND
-  (v.version_status NOT IN('DRAFT','NEEDS_REVISION') OR EXISTS(SELECT 1 FROM public.exam_attempt_questions aq WHERE aq.question_version_id=v.id) OR EXISTS(SELECT 1 FROM public.school_assignment_questions sq WHERE sq.question_version_id=v.id))) INTO frozen;
-  IF frozen THEN RAISE EXCEPTION 'A02_STIMULUS_FROZEN'; END IF;
- END IF;
- IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
-END $$;
-
+  IF left(v_digits, 1) = '0' THEN
+    v_digits := '62' || substr(v_digits, 2);
+  END IF;
+  RETURN v_digits;
+END;
+$$;
+REVOKE ALL ON FUNCTION private.normalize_whatsapp(text) FROM PUBLIC, anon, authenticated;
 
 
 -- Preserve education-level initialization; existing auth UPDATE/login flows do not invoke INSERT trigger.
 CREATE OR REPLACE FUNCTION private.handle_new_user() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE lvl text; wa text;
 BEGIN
- wa:=private.a02_whatsapp(NEW.raw_user_meta_data->>'whatsapp_number');
+ wa:=private.normalize_whatsapp(NEW.raw_user_meta_data->>'whatsapp_number');
  IF NEW.raw_user_meta_data->>'registration_method' IN('independent','school') AND NEW.raw_user_meta_data->>'education_level' IN('sd','smp','sma') THEN lvl:=NEW.raw_user_meta_data->>'education_level'; END IF;
  INSERT INTO public.profiles(id,full_name,education_level,education_level_locked_at,whatsapp_number)
  VALUES(NEW.id,coalesce(NEW.raw_user_meta_data->>'full_name',''),lvl,CASE WHEN lvl IS NOT NULL THEN now() END,wa) ON CONFLICT(id) DO NOTHING;
@@ -686,18 +669,47 @@ END $$;
 
 
 
-CREATE OR REPLACE FUNCTION public.get_student_exam_history(p_limit integer DEFAULT 50,p_before timestamptz DEFAULT NULL) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE uid uuid:=private.a02_actor();
+CREATE OR REPLACE FUNCTION public.get_student_exam_history(p_limit integer DEFAULT 50,p_before timestamptz DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+ v_user_id uuid := auth.uid();
+ v_limit integer := LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100);
+ v_rows jsonb;
 BEGIN
- RETURN (SELECT coalesce(jsonb_agg(x.data ORDER BY x.created_at DESC,x.id DESC),'[]'::jsonb) FROM (
- SELECT a.id,a.created_at,jsonb_build_object('attempt_id',a.id,'subject',a.subject_name,'grade',a.grade,'education_level',a.education_level,
- 'status',a.attempt_status,'total_questions',a.total_questions,'correct_answers',a.correct_answers,
- 'incorrect_or_unanswered',CASE WHEN a.attempt_status='SUBMITTED' THEN greatest(a.total_questions-coalesce(a.correct_answers,0),0) END,
- 'score',a.score,'started_at',a.started_at,'submitted_at',a.submitted_at,'created_at',a.created_at,
- 'mode',coalesce(c.mode,'legacy'),'config_snapshot',c.config_snapshot) data
- FROM public.exam_attempts a LEFT JOIN public.a02_attempt_context c ON c.attempt_id=a.id WHERE a.user_id=uid
- AND (p_before IS NULL OR a.created_at<p_before) ORDER BY a.created_at DESC,a.id DESC LIMIT least(greatest(coalesce(p_limit,50),1),100)) x);
-END $$;
+ IF v_user_id IS NULL THEN
+   RAISE EXCEPTION 'Silakan login terlebih dahulu.';
+ END IF;
+
+ SELECT COALESCE(jsonb_agg(row_data ORDER BY created_at DESC, id DESC), '[]'::jsonb)
+ INTO v_rows
+ FROM (
+   SELECT
+     a.id,
+     a.created_at,
+     jsonb_build_object(
+       'attempt_id', a.id,
+       'subject', a.subject_name,
+       'grade', a.grade,
+       'education_level', a.education_level,
+       'status', a.attempt_status,
+       'total_questions', a.total_questions,
+       'correct_answers', COALESCE(a.correct_answers, 0),
+       'incorrect_or_unanswered', GREATEST(a.total_questions - COALESCE(a.correct_answers, 0), 0),
+       'score', COALESCE(a.score, 0),
+       'started_at', a.started_at,
+       'submitted_at', a.submitted_at,
+       'created_at', a.created_at
+     ) AS row_data
+   FROM public.exam_attempts a
+   WHERE a.user_id = v_user_id
+     AND (p_before IS NULL OR (a.created_at, a.id) < (p_before, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
+   ORDER BY a.created_at DESC, a.id DESC
+   LIMIT v_limit
+ ) history;
+
+ RETURN v_rows;
+END;
+$$;
 
 -- New strict import is additive. Existing TQBS/AI APIs are unchanged and never become eligible implicitly.
 
