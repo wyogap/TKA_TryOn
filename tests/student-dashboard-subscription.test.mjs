@@ -12,6 +12,8 @@ async function load({ subscribed = false, authenticated = true, independent = fa
   const state = {};
   const profile = { account_type: 'STUDENT', is_managed: managed, is_subscribed: subscribed, full_name: 'Siswa Uji' };
   const rows = [{ attempt_id: 'attempt-1', started_at: '2026-12-01', score: 80 }];
+  // Kontrak get_student_activity (migration-get-student-activity.sql): baris { active, date }.
+  const activityRows = [{ active: true, date: '2026-12-10' }, { active: false, date: '2026-12-11' }];
   const context = {
     mounted: true,
     requireIndependentStudent: independent,
@@ -19,7 +21,10 @@ async function load({ subscribed = false, authenticated = true, independent = fa
     supabase: {
       auth: { getUser: async () => ({ data: { user: authenticated ? { id: 'student-1' } : null } }) },
       from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: profile }) }) }) }),
-      rpc: async (name, params) => { calls.push([name, params?.p_limit]); return { data: rows }; },
+      rpc: async (name, params) => {
+        calls.push([name, params?.p_limit]);
+        return { data: name === 'get_student_activity' ? activityRows : rows };
+      },
     },
   };
   for (const name of ['Profile', 'Unsubscribed', 'ActiveAttempts', 'History', 'ActivityAttempts', 'AssessmentSubjects', 'Error', 'Loading', 'Redirecting']) {
@@ -32,11 +37,14 @@ async function load({ subscribed = false, authenticated = true, independent = fa
 for (const subscribed of [false, true]) {
   test(`dashboard memuat data untuk is_subscribed=${subscribed}`, async () => {
     const { calls, state, profile, rows } = await load({ subscribed });
-    assert.deepEqual(calls, [['get_student_active_attempts', undefined], ['get_student_history', 5], ['get_student_history', 0], ['get_student_assessment_subjects', undefined]]);
+    assert.deepEqual(calls, [['get_student_active_attempts', undefined], ['get_student_history', 5], ['get_student_activity', undefined], ['get_student_assessment_subjects', undefined]]);
     assert.equal(state.AssessmentSubjects, rows);
     assert.equal(state.Unsubscribed, !subscribed);
     assert.equal(state.Profile, profile);
-    for (const key of ['ActiveAttempts', 'History', 'ActivityAttempts']) assert.equal(state[key], rows);
+    for (const key of ['ActiveAttempts', 'History']) assert.equal(state[key], rows);
+    // ActivityAttempts dipetakan dari baris { active, date } menjadi entri riwayat per hari.
+    // Perbandingan via JSON: objek dibuat di dalam context vm (realm berbeda).
+    assert.equal(JSON.stringify(state.ActivityAttempts), JSON.stringify([{ submitted_at: '2026-12-10T12:00:00+07:00', status: 'SUBMITTED' }]));
     assert.equal(state.Loading, false);
     assert.equal(state.Error, undefined);
     assert.equal(state.redirect, undefined);

@@ -11,6 +11,7 @@ export const PRELOAD_KEYS = {
   // Daftar kompetensi (get_student_competency) dipakai bersama Beranda dan Aktivitas.
   weakCompetency: "m-weak:competency",
   riwayatHistory: "m-riwayat:history",
+  studentActivity: "m-beranda:activity",
 };
 
 const DEFAULT_MAX_AGE_MS = 5 * 60_000;
@@ -42,7 +43,7 @@ export function beginLoad(key, loader) {
       const result = await loader();
       if (!result?.error) {
         setPreload(key, result?.data);
-        if (key === PRELOAD_KEYS.weakCompetency || key === PRELOAD_KEYS.riwayatHistory) markCacheLoaded();
+        if (key === PRELOAD_KEYS.weakCompetency || key === PRELOAD_KEYS.riwayatHistory || key === PRELOAD_KEYS.studentActivity) markCacheLoaded();
       }
       return result;
     } catch (caught) {
@@ -62,7 +63,7 @@ export function beginLoad(key, loader) {
  */
 export async function loadCached(key, loader, maxAgeMs = DEFAULT_MAX_AGE_MS) {
   const cached = getPreload(key, maxAgeMs);
-  const isTracked = key === PRELOAD_KEYS.weakCompetency || key === PRELOAD_KEYS.riwayatHistory;
+  const isTracked = key === PRELOAD_KEYS.weakCompetency || key === PRELOAD_KEYS.riwayatHistory || key === PRELOAD_KEYS.studentActivity;
   if (cached !== null && (!isTracked || shouldSkipWeakCompetencyLoad(maxAgeMs))) {
     return { data: cached, error: null };
   }
