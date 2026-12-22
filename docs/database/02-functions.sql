@@ -5720,7 +5720,7 @@ DECLARE
   st text;
   graded jsonb;
 BEGIN
-  SELECT attempt_type, status INTO kind, st
+  SELECT attempt_type, attempt_status INTO kind, st
   FROM public.exam_attempts WHERE id = p_attempt_id AND user_id = p_user FOR UPDATE;
   IF NOT FOUND OR kind <> 'TRYOUT' THEN
     RAISE EXCEPTION 'Attempt unavailable' USING ERRCODE = '42501';
@@ -5731,7 +5731,7 @@ BEGIN
   END IF;
   -- Nilai jawaban yang sudah tersimpan memakai RPC resmi (auth.uid() pemanggil tetap berlaku).
   graded := public.submit_tka_attempt(p_attempt_id);
-  UPDATE public.exam_attempts SET status = 'EXPIRED' WHERE id = p_attempt_id AND user_id = p_user;
+  UPDATE public.exam_attempts SET attempt_status = 'EXPIRED' WHERE id = p_attempt_id AND user_id = p_user;
   RETURN COALESCE(graded, '{}'::jsonb) || jsonb_build_object('locked', true, 'already_final', false, 'status', 'EXPIRED');
 END $$;
 
@@ -7169,9 +7169,9 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE u uuid:=auth.uid(); a public.exam_attempts%ROWTYPE; qs jsonb; ans jsonb;
 BEGIN
   IF u IS NULL THEN RAISE EXCEPTION 'Authentication required' USING ERRCODE='42501'; END IF;
-  -- Helper ini melayani sesi latihan mandiri (EXERCISE) dan tugas sekolah (ASSIGNMENT).
+  -- Helper ini melayani sesi latihan mandiri (EXERCISE), tugas sekolah (ASSIGNMENT), dan penilaian awal (ASSESSMENT).
   SELECT * INTO a FROM public.exam_attempts
-  WHERE id=p_attempt_id AND user_id=u AND attempt_type IN('EXERCISE','ASSIGNMENT') FOR UPDATE;
+  WHERE id=p_attempt_id AND user_id=u AND attempt_type IN('EXERCISE','ASSIGNMENT','ASSESSMENT') FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'Practice session unavailable' USING ERRCODE='42501'; END IF;
   IF a.attempt_status<>'IN_PROGRESS' THEN RAISE EXCEPTION 'Practice session is not active'; END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
@@ -7219,13 +7219,13 @@ BEGIN
 
   SELECT * INTO v_attempt
   FROM public.exam_attempts
-  WHERE id = p_attempt_id AND user_id = v_user_id AND attempt_type IN('EXERCISE','ASSIGNMENT')
+  WHERE id = p_attempt_id AND user_id = v_user_id AND attempt_type IN('EXERCISE','ASSIGNMENT','ASSESSMENT')
   FOR UPDATE;
 
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Sesi latihan tidak ditemukan.';
   END IF;
-  IF (v_attempt.attempt_status <> 'IN_PROGRESS' OR v_attempt.attempt_type NOT IN('EXERCISE','ASSIGNMENT')) THEN
+  IF (v_attempt.attempt_status <> 'IN_PROGRESS' OR v_attempt.attempt_type NOT IN('EXERCISE','ASSIGNMENT','ASSESSMENT')) THEN
     RAISE EXCEPTION 'Sesi latihan sudah selesai atau tidak aktif.';
   END IF;
   v_now := clock_timestamp();
