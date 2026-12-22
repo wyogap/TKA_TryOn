@@ -8855,6 +8855,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE
   u uuid:=private.school_actor(); cfg public.tka_configurations%ROWTYPE; lvl text; g integer;
   aid uuid; selected uuid[]:='{}'; more uuid[]; r record; actual integer; access jsonb; subj text; conflict jsonb;
+  v_state_val text; v_comp_score numeric;
 BEGIN
   IF p_tka_code IS NULL OR btrim(p_tka_code)='' THEN RAISE EXCEPTION 'Invalid TKA code' USING ERRCODE='22023'; END IF;
   -- Share the learning engine's user lock and also serialize this user/config pair.
@@ -8888,12 +8889,28 @@ BEGIN
   -- Keep the legacy uniqueness contract; offer an explicit, typed resume instead.
   conflict:=private.subject_session_conflict(u,g,subj);
   IF conflict IS NOT NULL THEN RETURN conflict; END IF;
+
+  SELECT us.value INTO v_state_val
+  FROM public.user_states us
+  WHERE us.user_id=u AND us."group"='COMPETENCY' AND us.name=cfg.subject_code
+  LIMIT 1;
+
+  IF v_state_val IS NOT NULL AND btrim(v_state_val) ~ '^-?[0-9]+(\.[0-9]+)?$' THEN
+    v_comp_score := btrim(v_state_val)::numeric;
+  ELSE
+    v_comp_score := NULL;
+  END IF;
+
   IF cfg.type='RANDOM' THEN
     FOR r IN SELECT * FROM public.tka_question_config WHERE tka_code=cfg.tka_code ORDER BY id LOOP
       SELECT coalesce(array_agg(x.id),'{}'::uuid[]) INTO more FROM (
         SELECT q.id FROM public.questions q WHERE q.subject_code=cfg.subject_code AND q.grade=g
           AND lower(q.education_level_id)=lvl AND q.question_status='PUBLISHED'
           AND q.theme=r.theme AND q.topic=r.topic AND NOT(q.id=ANY(selected))
+          AND (
+            (coalesce(v_comp_score, 0) <= 60 AND upper(btrim(coalesce(q.difficulty,''))) IN ('MUDAH','SEDANG'))
+            OR (v_comp_score > 60 AND upper(btrim(coalesce(q.difficulty,''))) IN ('SEDANG','SULIT'))
+          )
           AND EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=q.id AND v.version_status='PUBLISHED')
         ORDER BY random() LIMIT greatest(0,least(r.no_of_questions,cfg.total_questions-cardinality(selected)))
       ) x;
@@ -8909,13 +8926,30 @@ BEGIN
       ORDER BY random() LIMIT cfg.total_questions
     ) x;
   END IF;
-  SELECT coalesce(array_agg(x.id),'{}'::uuid[]) INTO more FROM (
-    SELECT q.id FROM public.questions q WHERE q.subject_code=cfg.subject_code AND q.grade=g
-      AND lower(q.education_level_id)=lvl AND q.question_status='PUBLISHED' AND NOT(q.id=ANY(selected))
-      AND EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=q.id AND v.version_status='PUBLISHED')
-    ORDER BY random() LIMIT greatest(0,cfg.total_questions-cardinality(selected))
-  ) x;
-  selected:=selected||more;
+
+  IF cardinality(selected) < cfg.total_questions THEN
+    SELECT coalesce(array_agg(x.id),'{}'::uuid[]) INTO more FROM (
+      SELECT q.id FROM public.questions q WHERE q.subject_code=cfg.subject_code AND q.grade=g
+        AND lower(q.education_level_id)=lvl AND q.question_status='PUBLISHED' AND NOT(q.id=ANY(selected))
+        AND (
+          (coalesce(v_comp_score, 0) <= 60 AND upper(btrim(coalesce(q.difficulty,''))) IN ('MUDAH','SEDANG'))
+          OR (v_comp_score > 60 AND upper(btrim(coalesce(q.difficulty,''))) IN ('SEDANG','SULIT'))
+        )
+        AND EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=q.id AND v.version_status='PUBLISHED')
+      ORDER BY random() LIMIT greatest(0,cfg.total_questions-cardinality(selected))
+    ) x;
+    selected:=selected||more;
+  END IF;
+
+  IF cardinality(selected) < cfg.total_questions THEN
+    SELECT coalesce(array_agg(x.id),'{}'::uuid[]) INTO more FROM (
+      SELECT q.id FROM public.questions q WHERE q.subject_code=cfg.subject_code AND q.grade=g
+        AND lower(q.education_level_id)=lvl AND q.question_status='PUBLISHED' AND NOT(q.id=ANY(selected))
+        AND EXISTS(SELECT 1 FROM public.question_versions v WHERE v.question_id=q.id AND v.version_status='PUBLISHED')
+      ORDER BY random() LIMIT greatest(0,cfg.total_questions-cardinality(selected))
+    ) x;
+    selected:=selected||more;
+  END IF;
   IF cardinality(selected)=0 THEN RAISE EXCEPTION 'No published questions available'; END IF;
   INSERT INTO public.exam_attempts(user_id,education_level,grade,subject_name,duration_minutes,total_questions,
     attempt_type,tka_code,started_at,deadline_at)
