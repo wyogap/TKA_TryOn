@@ -243,6 +243,7 @@ BEGIN
 
   SELECT jsonb_build_object(
     'attempt_id', p_attempt_id,
+    'attempt_type', v_attempt.attempt_type,
     'status', v_attempt.attempt_status,
     'score', coalesce(v_attempt.score, 0),
     'total_questions', v_attempt.total_questions,
@@ -257,6 +258,8 @@ BEGIN
       'question_code', q.question_code,
       'question_order', aq.question_order,
       'question_type', q.question_type,
+      'theme', q.theme,
+      'topic', q.topic,
       'question_text', v.question_text,
       'instruction', v.instruction,
       'explanation', v.explanation,

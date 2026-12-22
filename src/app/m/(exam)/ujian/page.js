@@ -291,7 +291,7 @@ function ExamContent() {
               Lihat pembahasan
             </Link>
           )}
-          <Link href="/m/beranda" className="block rounded-full border-2 border-indigo-600 px-5 py-3 text-sm font-bold text-indigo-600">
+          <Link href="/m/beranda" className="block rounded-full border-2 border-indigo-600 px-5 py-3 text-sm font-bold text-indigo-600 dark:border-indigo-400 dark:text-white">
             Ke Beranda
           </Link>
         </div>
@@ -314,7 +314,7 @@ function ExamContent() {
           {result && (
             <div className="rounded-3xl border border-slate-200 bg-white p-4">
               <p className="text-xs text-slate-500">{exam?.subjectName} · {TYPE_LABEL[exam?.attemptType]}</p>
-              <p className="my-2 text-5xl font-extrabold text-indigo-600">{result.score ?? "—"}</p>
+              <p className="my-2 text-5xl font-extrabold text-indigo-600 dark:text-white">{result.score ?? "—"}</p>
               <div className="flex justify-around text-sm font-bold">
                 <span className="text-emerald-600">{result.correct_answers ?? 0} ✓</span>
                 <span className="text-rose-600">{result.incorrect_or_unanswered ?? 0} ✗/–</span>
@@ -328,7 +328,7 @@ function ExamContent() {
               Lihat pembahasan
             </Link>
           )}
-          <Link href="/m/beranda" className="block rounded-full border-2 border-indigo-600 px-5 py-3 text-sm font-bold text-indigo-600">
+          <Link href="/m/beranda" className="block rounded-full border-2 border-indigo-600 px-5 py-3 text-sm font-bold text-indigo-600 dark:border-indigo-400 dark:text-white">
             Ke Beranda
           </Link>
         </div>
