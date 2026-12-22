@@ -58,5 +58,35 @@ export function categoryState(item, category) {
 
 export function reviewTypeLabel(type) {
   const value = String(type || "").toUpperCase();
-  return value === "TRYOUT" ? "Simulasi TKA" : value === "ASSIGNMENT" ? "Tugas Sekolah" : "Latihan Soal";
+  if (value === "TRYOUT") return "Simulasi TKA";
+  if (value === "ASSESSMENT") return "Penilaian Awal";
+  if (value === "ASSIGNMENT") return "Tugas Sekolah";
+  return "Latihan Soal";
+}
+
+export function buildAttemptCompetency(questions) {
+  const list = Array.isArray(questions) ? questions : [];
+  const byTheme = new Map();
+  for (const item of list) {
+    const theme = String(item?.theme || item?.source_metadata?.material || item?.classification?.theme || "").trim() || "Umum";
+    const topic = String(item?.topic || item?.source_metadata?.sub_material || item?.classification?.topic || "").trim() || "Umum";
+    if (!byTheme.has(theme)) byTheme.set(theme, new Map());
+    const topics = byTheme.get(theme);
+    if (!topics.has(topic)) topics.set(topic, { theme, topic, total: 0, correct: 0 });
+    const entry = topics.get(topic);
+    entry.total += 1;
+    if (item?.is_correct === true) entry.correct += 1;
+  }
+  return [...byTheme.entries()]
+    .sort(([a], [b]) => a.localeCompare(b, "id"))
+    .map(([theme, topics]) => ({
+      theme,
+      topics: [...topics.values()]
+        .sort((a, b) => a.topic.localeCompare(b.topic, "id"))
+        .map((entry) => {
+          const score = entry.total > 0 ? Math.round((entry.correct / entry.total) * 100) : 0;
+          const level = score >= 80 ? "KUAT" : score >= 60 ? "CUKUP" : "KURANG";
+          return { ...entry, score, level };
+        }),
+    }));
 }

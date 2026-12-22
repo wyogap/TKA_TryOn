@@ -10,6 +10,7 @@ import { getTypeLabel, normalizeType } from "@/lib/student/exam.js";
 import {
   REVIEW_FILTERS,
   STATUS_LABEL,
+  buildAttemptCompetency,
   categoryState,
   filterIndexes,
   optionState,
@@ -17,7 +18,7 @@ import {
   reviewSummary,
   reviewTypeLabel,
 } from "@/lib/m/review.mjs";
-import { Card, Notice } from "@/components/m/ui";
+import { Card, LevelChip, Notice } from "@/components/m/ui";
 
 const CELL = {
   correct: "border-emerald-300 bg-emerald-100 text-emerald-700",
@@ -75,9 +76,25 @@ function Answers({ item }) {
 
 function ReviewContent() {
   const attemptId = useSearchParams().get("attemptId") || "";
+  const filterKey = attemptId ? `m-pembahasan-filter:${attemptId}` : "m-pembahasan-filter";
   const [state, setState] = useState({ loading: true, review: null, error: "" });
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(() => {
+    try {
+      const saved = typeof window !== "undefined" ? window.sessionStorage.getItem(filterKey) : null;
+      return ["all", "wrong", "correct", "unanswered", "competency"].includes(saved) ? saved : "all";
+    } catch {
+      return "all";
+    }
+  });
   const [cursor, setCursor] = useState(0);
+
+  function selectFilter(next) {
+    setFilter(next);
+    setCursor(0);
+    try {
+      window.sessionStorage.setItem(filterKey, next);
+    } catch {}
+  }
 
   useEffect(() => {
     let active = true;
@@ -90,17 +107,35 @@ function ReviewContent() {
       if (!active) return;
       if (error) setState({ loading: false, review: null, error: error.message || "Pembahasan belum berhasil dimuat." });
       else if (!data) setState({ loading: false, review: null, error: "Data pembahasan belum tersedia." });
-      else setState({ loading: false, review: data, error: "" });
+      else {
+        const type = String(data.attempt_type || "").toUpperCase();
+        if (type !== "TRYOUT" && type !== "ASSESSMENT") {
+          setFilter((current) => {
+            if (current !== "competency") return current;
+            try {
+              window.sessionStorage.setItem(filterKey, "all");
+            } catch {}
+            return "all";
+          });
+        }
+        setState({ loading: false, review: data, error: "" });
+      }
     }
     void load();
     return () => {
       active = false;
     };
-  }, [attemptId]);
+  }, [attemptId, filterKey]);
 
   const questions = useMemo(() => state.review?.questions || [], [state.review]);
+  const attemptType = String(state.review?.attempt_type || "").toUpperCase();
+  const showCompetencyTab = attemptType === "ASSESSMENT" || attemptType === "TRYOUT";
+  const competencyGroups = useMemo(
+    () => (showCompetencyTab ? buildAttemptCompetency(questions) : []),
+    [showCompetencyTab, questions],
+  );
   const summary = useMemo(() => (state.review ? reviewSummary(state.review) : null), [state.review]);
-  const indexes = useMemo(() => filterIndexes(questions, filter), [questions, filter]);
+  const indexes = useMemo(() => (filter === "competency" ? [] : filterIndexes(questions, filter)), [questions, filter]);
   const position = Math.min(cursor, Math.max(0, indexes.length - 1));
   const currentIndex = indexes[position];
   const item = currentIndex === undefined ? null : questions[currentIndex];
@@ -140,35 +175,68 @@ function ReviewContent() {
                 type="button"
                 role="tab"
                 aria-selected={filter === entry.id}
-                onClick={() => {
-                  setFilter(entry.id);
-                  setCursor(0);
-                }}
+                onClick={() => selectFilter(entry.id)}
                 className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold ${filter === entry.id ? "bg-indigo-600 text-white" : "bg-indigo-100 text-indigo-700"}`}
               >
                 {entry.label}
               </button>
             ))}
-          </div>
-          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Nomor soal">
-            {indexes.map((index, i) => (
+            {showCompetencyTab && (
               <button
-                key={questions[index].question_id || index}
                 type="button"
-                aria-label={`Soal ${questions[index].question_order || index + 1}: ${STATUS_LABEL[reviewStatus(questions[index])]}`}
-                aria-current={i === position ? "true" : undefined}
-                onClick={() => setCursor(i)}
-                className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 text-sm font-bold ${CELL[reviewStatus(questions[index])]} ${i === position ? "ring-2 ring-indigo-600 ring-offset-1" : ""}`}
+                role="tab"
+                aria-selected={filter === "competency"}
+                onClick={() => selectFilter("competency")}
+                className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-bold ${filter === "competency" ? "bg-indigo-600 text-white" : "bg-indigo-100 text-indigo-700"}`}
               >
-                {questions[index].question_order || index + 1}
+                Kompetensi
               </button>
-            ))}
+            )}
           </div>
-          {indexes.length === 0 && <Notice tone="info">Tidak ada soal pada filter ini.</Notice>}
+          {filter === "competency" ? (
+            <div className="space-y-3" aria-label="Kompetensi per tema dan topik">
+              {competencyGroups.map((group) => (
+                <Card key={group.theme} className="space-y-2.5">
+                  <p className="text-sm font-extrabold text-slate-900 dark:text-white">{group.theme}</p>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {group.topics.map((topic) => (
+                      <div key={topic.topic} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="break-words text-xs font-bold text-slate-800 dark:text-slate-100">{topic.topic}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {topic.correct}/{topic.total} benar ({topic.score}%)
+                          </p>
+                        </div>
+                        <LevelChip level={topic.level} />
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Nomor soal">
+                {indexes.map((index, i) => (
+                  <button
+                    key={questions[index].question_id || index}
+                    type="button"
+                    aria-label={`Soal ${questions[index].question_order || index + 1}: ${STATUS_LABEL[reviewStatus(questions[index])]}`}
+                    aria-current={i === position ? "true" : undefined}
+                    onClick={() => setCursor(i)}
+                    className={`grid size-10 shrink-0 place-items-center rounded-xl border-2 text-sm font-bold ${CELL[reviewStatus(questions[index])]} ${i === position ? "ring-2 ring-indigo-600 ring-offset-1" : ""}`}
+                  >
+                    {questions[index].question_order || index + 1}
+                  </button>
+                ))}
+              </div>
+              {indexes.length === 0 && <Notice tone="info">Tidak ada soal pada filter ini.</Notice>}
+            </>
+          )}
         </>
       )}
 
-      {item && (
+      {filter !== "competency" && item && (
         <article className="space-y-3" aria-label={`Soal nomor ${item.question_order || currentIndex + 1}`}>
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold">Soal {item.question_order || currentIndex + 1}</h2>
