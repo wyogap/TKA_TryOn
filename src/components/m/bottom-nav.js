@@ -16,8 +16,9 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="flex shrink-0 items-center justify-around border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-700"
+      className="shrink-0 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-700"
     >
+      <div className="mx-auto flex w-full max-w-[1024px] items-center justify-around">
       {TABS.map(({ href, label, Icon }) => {
         // Review per mapel dibuka dari Beranda; Simulasi/Latihan bagian dari Aktivitas.
         const active =
@@ -41,6 +42,7 @@ export default function BottomNav() {
           </Link>
         );
       })}
+      </div>
     </nav>
   );
 }

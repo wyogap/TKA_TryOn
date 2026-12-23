@@ -7,6 +7,8 @@
 .m-game .mapadventure-scope > main {
   padding-top: 12px;
   padding-bottom: 12px;
+  padding-left: 24px !important;
+  padding-right: 24px !important;
 }
 .m-game .mapadventure-scope > main > div.relative > header {
   margin-bottom: 12px;
@@ -16,6 +18,8 @@
 .m-game .fightboss-scope > main {
   padding-top: 12px;
   padding-bottom: 12px;
+  padding-left: 24px !important;
+  padding-right: 24px !important;
 }
 .m-game .fightboss-scope > main > div.relative > header {
   margin-bottom: 12px;
@@ -31,4 +35,13 @@
 
 .m-game .fixed[class*="bottom-"] {
   bottom: calc(env(safe-area-inset-bottom) + 16px) !important;
+}
+
+@media (min-width: 640px) {
+  .m-game .mapadventure-scope > main > div.relative,
+  .m-game .fightboss-scope > main > div.relative {
+    margin-left: 0;
+    margin-right: 0;
+    max-width: none;
+  }
 }
