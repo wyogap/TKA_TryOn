@@ -8,7 +8,7 @@ const review = readFileSync(new URL("../src/app/m/(app)/pembahasan/page.js", imp
 const exam = readFileSync(new URL("../src/app/m/(exam)/ujian/page.js", import.meta.url), "utf8");
 const petCard = readFileSync(new URL("../src/components/m/pet-status-card.js", import.meta.url), "utf8");
 const gameShell = readFileSync(new URL("../src/components/m/game-shell.js", import.meta.url), "utf8");
-const petPage = readFileSync(new URL("../src/app/m/(app)/sahabat/page.js", import.meta.url), "utf8");
+const petPage = readFileSync(new URL("../src/app/m/(game)/sahabat/page.js", import.meta.url), "utf8");
 const reviewPage = readFileSync(new URL("../src/app/m/(app)/review/page.js", import.meta.url), "utf8");
 const examQuestion = readFileSync(new URL("../src/components/m/exam-question.js", import.meta.url), "utf8");
 
@@ -66,12 +66,13 @@ test("mode gelap mobile: kartu notifikasi Sahabat dibuat redup (tint gelap, teks
   assert.match(css, /\.m-pet-alert:is\(\.bg-amber-50, \.bg-rose-50\) \.text-slate-600 \{ color: #a9b7c9/);
 });
 
-test("mode gelap mobile: header kembali permainan/boss/peta putih dengan label Permainan", () => {
-  for (const source of [gameShell, petPage]) {
-    assert.match(source, /text-indigo-600 dark:text-white/);
-    assert.match(source, />\s*Permainan\s*<\/Link>/);
-    assert.doesNotMatch(source, />\s*Aktivitas\s*<\/Link>/);
-  }
+test("mode gelap mobile: header kembali permainan/sahabat/boss/peta putih dengan label Permainan", () => {
+  // Sahabat kini berada di group (game), jadi header "Permainan" tunggal berasal dari GameShell.
+  assert.match(gameShell, /text-indigo-600 dark:text-white/);
+  assert.match(gameShell, />\s*Permainan\s*<\/Link>/);
+  assert.doesNotMatch(gameShell, />\s*Aktivitas\s*<\/Link>/);
+  // Halaman Sahabat tidak lagi merender header kembali sendiri.
+  assert.doesNotMatch(petPage, /<\/Link>/);
 });
 
 test("mode gelap mobile: header pembahasan putih, skor putih, 'kosong/dari Y soal' sewarna label tipe", () => {

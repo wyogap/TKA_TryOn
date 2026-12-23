@@ -5,6 +5,8 @@
 .m-pet-room main {
   padding-top: 8px;
   padding-bottom: 12px;
+  padding-left: 24px;
+  padding-right: 24px;
 }
 
 .m-pet-room > header {
@@ -31,4 +33,12 @@
 
 .m-pet-room .fixed[class*="bottom-"] {
   bottom: calc(env(safe-area-inset-bottom) + 16px) !important;
+}
+
+@media (min-width: 640px) {
+  .m-pet-room main > div {
+    margin-left: 0;
+    margin-right: 0;
+    max-width: none;
+  }
 }
