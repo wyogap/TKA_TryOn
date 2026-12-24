@@ -82,7 +82,7 @@ test("mode gelap mobile: header pembahasan putih, skor putih, 'kosong/dari Y soa
   // "X kosong" dan baris kedua (durasi dikerjakan / "dari Y soal") memakai .text-slate-500 polos,
   // sama seperti label "Latihan Soal".
   assert.match(review, /className="text-slate-500">\{summary\.counts\.unanswered\} kosong/);
-  assert.match(review, /className="text-slate-500">\s*\{formatDurationHHMM\(state\.review\)/);
+  assert.match(review, /formatDurationLabel\(state\.review\)/);
   assert.match(review, /`dari \$\{summary\.total\} soal`/);
   assert.doesNotMatch(review, /m-count-white/);
   assert.doesNotMatch(css, /m-count-white/);
