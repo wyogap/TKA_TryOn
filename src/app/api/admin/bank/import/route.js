@@ -1,4 +1,5 @@
 import { getBearerToken, getUser } from "@/lib/server/auth";
+import { rewriteBankImportImages } from "@/lib/server/bank-import-images.mjs";
 
 const reply = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -41,6 +42,12 @@ export async function POST(request) {
     }
 
     const { action, ...payload } = body;
+    if (action === "import" && Array.isArray(payload.rows)) {
+      payload.rows = await rewriteBankImportImages(payload.rows, {
+        supabase: identity.supabase,
+        userId: identity.user.id,
+      });
+    }
     const { data, error } = await identity.supabase.rpc("admin_bank_import", {
       p_action: action,
       p_payload: payload,
