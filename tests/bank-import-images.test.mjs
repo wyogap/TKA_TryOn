@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { rewriteBankImportImages } from '../src/lib/server/bank-import-images.mjs';
+import { extractStoragePathsFromRows, rewriteBankImportImages } from '../src/lib/server/bank-import-images.mjs';
 
 test('rewriteBankImportImages uploads local <img> files to Supabase Storage and rewrites src', async () => {
   const uploads = [];
@@ -57,4 +57,8 @@ test('rewriteBankImportImages uploads local <img> files to Supabase Storage and 
     rewritten[0].options[0].option_text,
     /src="https:\/\/cdn\.example\.test\/storage\/v1\/object\/public\/avatars\/admin-1\/bank-soal-images\/.+\.png"/,
   );
+
+  const extracted = extractStoragePathsFromRows(rewritten, { bucket: 'avatars' });
+  assert.equal(extracted.length, 3);
+  assert.ok(extracted.every((p) => p.startsWith('admin-1/bank-soal-images/')));
 });

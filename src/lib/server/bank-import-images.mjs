@@ -165,3 +165,41 @@ export async function rewriteBankImportImages(
   }
   return out;
 }
+
+const STORAGE_IMG_SRC_RE = /<img\b[^>]*?\bsrc\s*=\s*(["'])(https?:\/\/[^"']+)\1/gi;
+
+/**
+ * Mengambil daftar path objek Supabase Storage (pada bucket tertentu) yang direferensikan
+ * oleh tag `<img>` di dalam rows batch import.
+ */
+export function extractStoragePathsFromRows(rows, { bucket = "avatars" } = {}) {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const marker = `/storage/v1/object/public/${bucket}/`;
+  const paths = new Set();
+
+  const collect = (value) => {
+    if (typeof value !== "string" || !value.includes("<img")) return;
+    for (const match of value.matchAll(STORAGE_IMG_SRC_RE)) {
+      const src = match[2];
+      const idx = src.indexOf(marker);
+      if (idx === -1) continue;
+      const objectPath = decodeURIComponent(src.slice(idx + marker.length).split(/[?#]/)[0]);
+      if (objectPath) paths.add(objectPath);
+    }
+  };
+
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    collect(row.stimulus_text);
+    collect(row.question_text);
+    collect(row.explanation);
+    collect(row.clue);
+    if (Array.isArray(row.options)) {
+      for (const opt of row.options) collect(opt?.option_text);
+    }
+    if (Array.isArray(row.category_items)) {
+      for (const item of row.category_items) collect(item?.item_text);
+    }
+  }
+  return [...paths];
+}
