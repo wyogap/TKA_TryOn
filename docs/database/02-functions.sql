@@ -800,7 +800,7 @@ BEGIN
   RETURN (
     SELECT COALESCE(jsonb_agg(to_jsonb(h) ORDER BY h.started_at DESC, h.attempt_id DESC), '[]'::jsonb)
     FROM (
-      SELECT a.id AS attempt_id, a.started_at, a.attempt_type, a.attempt_status, a.subject_name, a.score, a.gamification_app AS app
+      SELECT a.id AS attempt_id, a.started_at, a.submitted_at, a.attempt_type, a.attempt_status, a.subject_name, a.score, a.gamification_app AS app
       FROM public.exam_attempts AS a
       WHERE a.user_id = v_user_id
         AND a.attempt_status IN ('SUBMITTED', 'EXPIRED')
