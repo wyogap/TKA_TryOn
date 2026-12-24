@@ -1,5 +1,5 @@
 import { getBearerToken, getUser } from "@/lib/server/auth";
-import { rewriteBankImportImages } from "@/lib/server/bank-import-images.mjs";
+import { extractStoragePathsFromRows, rewriteBankImportImages } from "@/lib/server/bank-import-images.mjs";
 
 const reply = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -42,6 +42,14 @@ export async function POST(request) {
     }
 
     const { action, ...payload } = body;
+    let storagePathsToDelete = [];
+    if (action === "delete_batch" && payload.batch_id) {
+      const { data: batchData } = await identity.supabase.rpc("admin_bank_import", {
+        p_action: "batch_rows",
+        p_payload: { batch_id: payload.batch_id },
+      });
+      storagePathsToDelete = extractStoragePathsFromRows(batchData?.rows || []);
+    }
     if (action === "import" && Array.isArray(payload.rows)) {
       payload.rows = await rewriteBankImportImages(payload.rows, {
         supabase: identity.supabase,
@@ -61,6 +69,10 @@ export async function POST(request) {
             ? 409
             : 400;
       return reply({ message: error.message }, status);
+    }
+
+    if (action === "delete_batch" && storagePathsToDelete.length > 0) {
+      await identity.supabase.storage.from("avatars").remove(storagePathsToDelete);
     }
 
     return reply(data);
