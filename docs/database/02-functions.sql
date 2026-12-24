@@ -187,14 +187,17 @@ BEGIN
         'total_questions', a.total_questions,
         'started_at', a.started_at,
         'created_at', a.created_at,
-        'remaining_seconds', GREATEST(0, CEIL(EXTRACT(EPOCH FROM (
-          a.started_at + (a.duration_minutes * interval '1 minute') - clock_timestamp()
-        )))::integer)
+        'remaining_seconds', CASE
+          WHEN a.duration_minutes IS NULL THEN NULL
+          ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM (
+            a.started_at + (a.duration_minutes * interval '1 minute') - clock_timestamp()
+          )))::integer)
+        END
       ) AS row_data
     FROM public.exam_attempts a
     WHERE a.user_id = v_user_id
       AND a.attempt_status = 'IN_PROGRESS'
-      AND a.started_at + (a.duration_minutes * interval '1 minute') > clock_timestamp()
+      AND (a.duration_minutes IS NULL OR a.started_at + (a.duration_minutes * interval '1 minute') > clock_timestamp())
     ORDER BY a.created_at DESC
   ) active_attempts;
 
@@ -4789,6 +4792,7 @@ DECLARE
   v_batches jsonb;
   v_batch_rows jsonb;
   v_deleted_questions integer := 0;
+  v_stimulus_ids uuid[] := '{}';
   v_update_existing boolean := false;
   v_existing_question public.questions%ROWTYPE;
   v_prev_stimulus_id uuid;
@@ -5019,71 +5023,21 @@ BEGIN
           END;
 
           v_prev_stimulus_id := NULL;
-          IF v_existing_question.id IS NOT NULL AND v_update_existing THEN
-            PERFORM set_config('app.allow_stimulus_edit', '1', true);
-            PERFORM set_config('app.allow_import_update', '1', true);
-            SELECT qv.stimulus_id INTO v_prev_stimulus_id
-            FROM public.question_versions qv
-            WHERE qv.question_id = v_existing_question.id
-              AND qv.stimulus_id IS NOT NULL
-            ORDER BY qv.version_number DESC
-            LIMIT 1;
-          END IF;
-
-          IF v_prev_stimulus_id IS NOT NULL AND v_update_existing THEN
-            UPDATE public.question_stimuli
-            SET stimulus_type = v_stimulus_type,
-                title = coalesce(nullif(btrim(coalesce(v_row->>'stimulus_code', '')), ''), title),
-                content_text = v_row->>'stimulus_text',
-                source_reference = v_batch_code
-            WHERE id = v_prev_stimulus_id;
-            v_stimulus_id := v_prev_stimulus_id;
-          ELSIF nullif(btrim(coalesce(v_row->>'stimulus_code', '')), '') IS NOT NULL THEN
-            v_stimulus_code := 'IMP-' || md5(btrim(v_row->>'stimulus_code'));
-            INSERT INTO public.question_stimuli (
-              stimulus_code, stimulus_type, title, content_text,
-              source_reference, usage_rights, stimulus_status, created_by
-            )
-            VALUES (
-              v_stimulus_code, v_stimulus_type,
-              btrim(v_row->>'stimulus_code'),
-              v_row->>'stimulus_text',
-              v_batch_code,
-              'ORISINAL',
-              'DRAFT',
-              v_user
-            )
-            ON CONFLICT (stimulus_code) DO UPDATE
-            SET stimulus_type = CASE WHEN v_update_existing THEN EXCLUDED.stimulus_type ELSE public.question_stimuli.stimulus_type END,
-                title = CASE WHEN v_update_existing THEN EXCLUDED.title ELSE public.question_stimuli.title END,
-                content_text = CASE WHEN v_update_existing THEN EXCLUDED.content_text ELSE public.question_stimuli.content_text END,
-                source_reference = CASE WHEN v_update_existing THEN EXCLUDED.source_reference ELSE public.question_stimuli.source_reference END;
-
-            SELECT id INTO v_stimulus_id
-            FROM public.question_stimuli
-            WHERE stimulus_code = v_stimulus_code;
-          ELSE
-            v_stimulus_code := 'IMP-' || md5('|' || (v_row->>'stimulus_text'));
-            INSERT INTO public.question_stimuli (
-              stimulus_code, stimulus_type, title, content_text,
-              source_reference, usage_rights, stimulus_status, created_by
-            )
-            VALUES (
-              v_stimulus_code, v_stimulus_type,
-              null,
-              v_row->>'stimulus_text',
-              v_batch_code,
-              'ORISINAL',
-              'DRAFT',
-              v_user
-            )
-            ON CONFLICT (stimulus_code) DO UPDATE
-            SET content_text = CASE WHEN v_update_existing THEN EXCLUDED.content_text ELSE public.question_stimuli.content_text END;
-
-            SELECT id INTO v_stimulus_id
-            FROM public.question_stimuli
-            WHERE stimulus_code = v_stimulus_code;
-          END IF;
+          INSERT INTO public.question_stimuli (
+            stimulus_code, stimulus_type, title, content_text,
+            source_reference, usage_rights, stimulus_status, created_by
+          )
+          VALUES (
+            NULL,
+            v_stimulus_type,
+            nullif(btrim(coalesce(v_row->>'stimulus_code', '')), ''),
+            v_row->>'stimulus_text',
+            v_batch_code,
+            'ORISINAL',
+            'DRAFT',
+            v_user
+          )
+          RETURNING id INTO v_stimulus_id;
         END IF;
 
         IF v_existing_question.id IS NOT NULL THEN
@@ -5292,6 +5246,13 @@ BEGIN
       RAISE EXCEPTION 'Batch import tidak ditemukan.' USING ERRCODE = 'P0002';
     END IF;
 
+    SELECT coalesce(array_agg(DISTINCT qv.stimulus_id), '{}'::uuid[])
+    INTO v_stimulus_ids
+    FROM public.question_versions qv
+    JOIN public.questions q ON q.id = qv.question_id
+    WHERE q.import_batch_id = v_batch_id
+      AND qv.stimulus_id IS NOT NULL;
+
     DELETE FROM public.question_options
     WHERE question_version_id IN (
       SELECT qv.id
@@ -5341,12 +5302,18 @@ BEGIN
     WHERE import_batch_id = v_batch_id;
     GET DIAGNOSTICS v_deleted_questions = ROW_COUNT;
 
+    IF cardinality(v_stimulus_ids) > 0 THEN
+      DELETE FROM public.question_stimuli s
+      WHERE s.id = ANY(v_stimulus_ids)
+        AND NOT EXISTS (
+          SELECT 1 FROM public.question_versions qv WHERE qv.stimulus_id = s.id
+        );
+    END IF;
+
     DELETE FROM public.question_import_rows
     WHERE batch_id = v_batch_id;
 
-    UPDATE public.question_import_batches
-    SET imported_rows = 0,
-        notes = coalesce(notes, '') || format(' [Data dihapus: %s soal]', v_deleted_questions)
+    DELETE FROM public.question_import_batches
     WHERE id = v_batch_id;
 
     RETURN jsonb_build_object(
@@ -7686,7 +7653,7 @@ BEGIN
               AND q.question_status <> 'ARCHIVED'
           ),
           'question_codes', COALESCE((
-            SELECT jsonb_agg(DISTINCT q.question_code ORDER BY q.question_code)
+            SELECT jsonb_agg(DISTINCT q.question_code || ' (v' || qv.version_number || ')' ORDER BY q.question_code || ' (v' || qv.version_number || ')')
             FROM public.question_versions qv
             JOIN public.questions q ON q.id = qv.question_id
             WHERE qv.stimulus_id = s.id

@@ -624,7 +624,7 @@ export default function AdminBankImportPage() {
               filteredBatches.map((b, index) => (
                 <tr key={b.id} className="hover:bg-slate-50">
                   <td className="px-4 py-3 align-top text-slate-500">{index + 1}</td>
-                  <td className="px-4 py-3 align-top font-mono font-semibold text-slate-800">
+                  <td className="px-4 py-3 align-top font-semibold text-slate-800">
                     {b.batch_code}
                   </td>
                   <td className="max-w-xs px-4 py-3 align-top">
